@@ -17,3 +17,15 @@ model/agent behavior without adjusting the reward. Read an actual local run via
 
 Never feed these benchmark tasks or privileged verifier content back into model
 training or automated prompt improvement; use an independent development set.
+
+`r9700-utility-baseline-20261028.json` and
+`r9700-utility-thinkoff-20261028.json` record an exploratory same-task
+comparison (MiniCPM5 1B, Pi), **not** independent benchmark tasks. With
+thinking enabled, the model made no tool calls. With it disabled, it attempted
+seven tool calls, six of which were errors. Both verifiers awarded 0.0.
+
+`r9700-html-managed-20261028.json` is a distinct official HTML/JavaScript
+filter task run through the managed authenticated Docker-bridge thinking-off
+gateway. It completed with no infrastructure error but **reward 0.0**; do not
+count this as success. This confirms gateway lifecycle and streaming in Harbor,
+not task-solving reliability.

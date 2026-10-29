@@ -59,3 +59,43 @@ anew on each fleet node. The first canary is **not** a full TB4 score.
 The report reads **official** `verifier_result.rewards.reward` and records Pi
 tool-loop errors. Image-modality mismatch is an explanatory flag, **not** a pass
 or an excluded task. Benchmark scores are never adjusted using these flags.
+
+## Managed inference gateway for small thinking models
+
+Pi 0.85.1 supports native OpenAI tool calls. Some local thinking-model chat
+backends spend their entire response budget in `reasoning_content`, issuing no
+tools. On x1-370, this gateway forwards streaming OpenAI chat requests to the
+**already-running GPU model** and injects `chat_template_kwargs.enable_thinking=false`.
+It preserves every tool specification and passes the official verifier unchanged.
+
+```bash
+export TB4_LOCAL_API_KEY=local-no-auth  # only for a no-auth private endpoint
+.venv/bin/python -m tb4.runner run --harbor .venv/bin/harbor \
+  --endpoint http://100.83.215.83:1234/v1 --model openai/joyner-toolcall \
+  --disable-thinking-gateway --gateway-max-output-tokens 2048 \
+  --include html-js-filter --job-name tb4-pi-html-managed
+```
+
+Gateway binds a dynamically chosen port on the local Docker bridge
+`172.17.0.1`, requires the configured bearer token, only serves `/v1/models`
+and `/v1/chat/completions`, does not log payloads, and shuts down after Harbor.
+For *keyed* upstreams, add `--gateway-forward-auth` only when the same key is
+valid for both gateway and upstream. The managed gateway needs the standard
+Docker bridge at 172.17.0.1; otherwise use direct mode.
+
+The fixed-task exploratory comparison on `legacy-utility-triage` went from
+6,283 output tokens / zero tool calls to 395 output tokens / 7 tool calls;
+both runs **failed** (reward 0.0), so this is **not** a resolution-rate gain.
+The model repeated malformed shell commands and requires further development.
+Use separate, held-out tasks for any claims of benchmark improvement.
+
+## Results so far, October 28, 2026
+
+The first three **distinct** TB4 tasks on the R9700's current MiniCPM5 1B
+backend each received reward 0.0: `layout-config-recreation2` (image input
+unsupported), `legacy-utility-triage` (no native calls in baseline), and
+`html-js-filter` (gateway-enabled but verifier failed). A repeat of
+`legacy-utility-triage` with thinking disabled also received reward 0.0 but
+produced tool calls instead of reasoning-only output. These four trials cannot
+be treated as a representative full-suite score or an unbiased improvement
+estimate; they are canary/diagnostic experiments.

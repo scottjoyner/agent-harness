@@ -15,6 +15,8 @@ import re
 import shutil
 import subprocess
 import sys
+from http.server import ThreadingHTTPServer
+from threading import Thread
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -45,7 +47,7 @@ def normalize_endpoint(value: str) -> str:
     return value.rstrip("/")
 
 
-def make_command(args: argparse.Namespace) -> list[str]:
+def make_command(args: argparse.Namespace, endpoint_override: str | None = None) -> list[str]:
     if args.tasks < 1 or args.tasks > 66 or args.attempts < 1 or args.attempts > 5:
         raise ValueError("Require 1-66 tasks and 1-5 attempts")
     if args.concurrency < 1 or args.concurrency > 4:
@@ -54,7 +56,7 @@ def make_command(args: argparse.Namespace) -> list[str]:
         raise ValueError("max-turns must be between 1 and 256")
     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", args.job_name):
         raise ValueError("Invalid job name")
-    endpoint = normalize_endpoint(args.endpoint)
+    endpoint = normalize_endpoint(endpoint_override or args.endpoint)
     if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", args.key_env):
         raise ValueError("key-env must be a safe environment variable name")
     cmd = [str(args.harbor), "run", "-d", DATASET,
@@ -112,11 +114,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--include", action="append", default=[])
     parser.add_argument("--job-name", default="tb4-pi-canary")
     parser.add_argument("--min-free-gb", type=int, default=20)
+    parser.add_argument("--disable-thinking-gateway", action="store_true",
+                        help="Managed authenticated Docker-bridge gateway (no thinking)")
+    parser.add_argument("--gateway-max-output-tokens", type=int, default=2048)
+    parser.add_argument("--gateway-forward-auth", action="store_true",
+                        help="Pass the configured key to upstream when upstream requires it")
     args = parser.parse_args(argv)
     if not args.model.startswith("openai/"):
         parser.error("For this OpenAI-compatible endpoint runner, use openai/<model-id>")
+    gateway = None
+    gateway_thread = None
     try:
-        command = make_command(args)
+        make_command(args)
         if not shutil.which(str(args.harbor)) and not args.harbor.exists():
             raise RuntimeError("Harbor executable unavailable")
         if not PI_PROMPT.is_file():
@@ -136,10 +145,27 @@ def main(argv: list[str] | None = None) -> int:
         dest = RESULTS_DIR / args.job_name
         if dest.exists() and args.mode == "run":
             raise RuntimeError("Run directory already exists; use a unique job name")
+        if args.disable_thinking_gateway and args.mode == "run":
+            from tb4.gateway import make_handler
+            if not (64 <= args.gateway_max_output_tokens <= 32768):
+                raise ValueError("gateway-max-output-tokens must be 64-32768")
+            gateway = ThreadingHTTPServer(("172.17.0.1", 0), make_handler(
+                args.endpoint, os.environ[args.key_env], disable_thinking=True,
+                max_output_tokens=args.gateway_max_output_tokens,
+                forward_auth=args.gateway_forward_auth))
+            gateway_thread = Thread(target=gateway.serve_forever, daemon=True)
+            gateway_thread.start()
+        endpoint_for_agent = (f"http://172.17.0.1:{gateway.server_port}/v1"
+                              if gateway is not None else args.endpoint)
+        command = make_command(args, endpoint_override=endpoint_for_agent)
         dest.mkdir(parents=True, exist_ok=True)
         manifest = {"timestamp_utc": datetime.now(timezone.utc).isoformat(),
                     "dataset": DATASET, "agent": DEFAULT_AGENT, "model": args.model,
                     "endpoint": normalize_endpoint(args.endpoint), "mode": args.mode,
+                    "agent_endpoint": endpoint_for_agent,
+                    "gateway_disable_thinking": bool(gateway),
+                    "gateway_max_output_tokens": (args.gateway_max_output_tokens if gateway else None),
+                    "gateway_forward_auth": (args.gateway_forward_auth if gateway else None),
                     "tasks_limit": args.tasks, "attempts": args.attempts,
                     "concurrency": args.concurrency, "max_turns": args.max_turns,
                     "pi_version": args.pi_version, "free_gib": free_gb,
@@ -158,6 +184,12 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
         print(f"Preflight failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
+    finally:
+        if gateway is not None:
+            gateway.shutdown()
+            gateway.server_close()
+            if gateway_thread is not None:
+                gateway_thread.join(timeout=5)
 
 
 if __name__ == "__main__":

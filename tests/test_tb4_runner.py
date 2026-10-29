@@ -22,6 +22,8 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("-d") + 1], DATASET)
         self.assertEqual(cmd[cmd.index("--agent") + 1], "pi")
         self.assertEqual(cmd[cmd.index("--n-concurrent") + 1], "1")
+        bridged = make_command(example(), endpoint_override="http://172.17.0.1:22332/v1")
+        self.assertEqual(bridged[bridged.index("--base-url") + 1], "http://172.17.0.1:22332/v1")
         self.assertIn("--dry-run", cmd)
         self.assertIn("version=0.85.1", cmd)
 
