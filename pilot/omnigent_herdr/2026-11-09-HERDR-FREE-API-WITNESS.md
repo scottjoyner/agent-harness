@@ -134,3 +134,21 @@ attempts were rejected; independently verified execution/lease owner
 and provider billing remained false. The candidate queue returns seven
 distinct quota pools, all HOLD; neither this run nor the queue uses
 any API credential or external LLM service.
+
+## Native HERDR 0.9.1 boot witness — November 9
+
+The installed Lenovo HERDR ELF had SHA-256
+\`2a02fed16beb651ef006e1d43f048f652ca4dc58ad053cd2d44450563d5c54b7\`.
+In a disposable Destroyer Bubblewrap sandbox it passed read-only
+\`--version\`, \`--help\`, and \`status\`; \`herdr status\` reports
+\`server: not running\`, protocol version 22. The new
+\`native_herdr_readiness.py\` reproduced this with explicit
+\`real_herdr_binary_introspection_passed=true\`,
+\`binary_identity_verified=true\`, \`herdr_server_running=false\`,
+\`provider_requests_sent=0\`, \`model_egress_authorized=false\`,
+and \`agent_dispatch_authorized=false\`; its errors array was empty.
+
+This is **actual HERDR executable startup**, not an agent session,
+user task, model inference, account-qualified free entitlement, or
+production permission. The user HOME, system services, AppArmor,
+provider credentials, schedules and running router were untouched.

@@ -223,3 +223,61 @@ false. This is a synthetic transport acceptance only, not live HERDR.
   provider-side inference/billing outcome receipts.
 - Constrained one-shot canary with explicit operator approval and
   rollback, before any real task, multi-agent concurrency or deployment.
+
+## Actual HERDR binary startup qualification — Destroyer (2026-11-09)
+
+The native HERDR executable from the Lenovo pilot has SHA-256
+\`2a02fed16beb651ef006e1d43f048f652ca4dc58ad053cd2d44450563d5c54b7\`.
+Its installed build is version 0.9.1, protocol version 22. Source
+bytes were streamed from Lenovo through the existing authorized SSH
+path, validated against the exact SHA-256, and placed into a temporary
+private directory on Destroyer, without permanent software installation.
+
+Under a strict unprivileged Bubblewrap guest with no network, private
+home, credentials or host writes, \`herdr --version\`, \`herdr --help\`,
+and \`herdr status\` all exited 0. Status reported \`server: not running\`,
+which is the expected fail-closed outcome. Source scratch directories
+on both x1-370 and Destroyer were cleaned after the runs.
+
+A reproducible \`native_herdr_readiness.py\` checks the exact SHA-256,
+refuses symlinks/oversized files, uses only three read-only CLI
+commands, applies minimal-root, network-unshared, PID-isolated,
+capabilities-dropped Bubblewrap and reports an explicit
+\`agent_dispatch_authorized=false\`. It must only be used with a
+separately staged disposable executable; do not install, launch a
+HERDR server, create a live agent or expose cloud egress from this test.
+
+Crucially, **HERDR is a terminal workspace manager** and is not
+itself the model API gateway. Omnigent and child coding clients
+(OpenCode, Kilo etc.) own client sessions and vendor requests.
+They need separately qualified credential routing and usage/billing
+receipts before any claim that HERDR uses the free APIs.
+
+### Other providers reviewed but not added to the seven routes
+
+- GitHub Models: officially **retired July 30, 2026**; no API.
+- Hugging Face Inference Providers: free-account **$0.10 monthly
+  credit**, then prepaid/pay-as-you-go. This does not add another
+  unrestricted free upstream model quota; custom provider keys are
+  billed by their upstream account.
+- Mistral: first-party documents conflict: Usage and limits says
+  Free mode does not include API and requires billing activation,
+  while Vibe Code's CLI guidance describes a key working in Free
+  mode and Labs model lifecycle says labs are free of charge.
+  Treat exact model, product, billing settings and account
+  entitlement **UNKNOWN**; do not automatically dispatch.
+- Cerebras: an older official page lists Free $0 with lower limits,
+  while current exact account/model limits and updated billing
+  entitlement are unproven. Do not count it as zero-cost.
+- NVIDIA Build: eligible NVIDIA Developer Program accounts may
+  access hosted prototype models without charge, but eligibility,
+  quota, exact model rate and safe data policy remain unverified.
+
+Official links:
+- https://docs.github.com/en/github-models
+- https://huggingface.co/docs/inference-providers/pricing
+- https://docs.mistral.ai/admin/billing-usage/usage-limits
+- https://docs.mistral.ai/vibe/code/cli/api-keys-profiles
+- https://docs.mistral.ai/inference/model-lifecycle
+- https://inference-docs.cerebras.ai/support/pricing
+- https://docs.nvidia.com/skills/skillevaluator/quickstart
