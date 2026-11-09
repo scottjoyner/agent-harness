@@ -1,0 +1,80 @@
+{
+  "as_of_utc": "2026-11-09T22:37:15.566960Z",
+  "cross_host_shared_quota_reservation": false,
+  "decision": "HOLD",
+  "external_route_count": 3,
+  "herdr_source": "destroyer_local_plan",
+  "independent_billing_witness": false,
+  "local_route_count": 1,
+  "local_routes": [
+    {
+      "continuous_herdr_route_active": false,
+      "decision": "HOLD",
+      "endpoint": "deathstar_localhost_ollama",
+      "herdr_local_allowance_available": false,
+      "herdr_local_started_or_observed_today": 1,
+      "local_model_quality": "ONE_SYNTHETIC_EXACT_ANSWER_OBSERVED",
+      "production_dispatch_authorized": false,
+      "route": "deathstar",
+      "third_party_cloud_quota": "NOT_APPLICABLE"
+    }
+  ],
+  "mode": "CROSS_CONSUMER_OBSERVATION_ONLY",
+  "observed_route_count": 4,
+  "producer_source": "9router_user_local_receipts",
+  "production_dispatch_authorized": false,
+  "provider_requests_sent": 0,
+  "routes": [
+    {
+      "combined_observed_attempts_today_minimum": 1,
+      "continuous_herdr_route_active": false,
+      "decision": "HOLD",
+      "existing_9router_successes_today": 0,
+      "external_account_billing_verified": false,
+      "global_upstream_quota_available": "UNKNOWN",
+      "herdr_local_allowance_available": false,
+      "herdr_local_started_or_observed_today": 1,
+      "other_router_attempts_last_24h": 0,
+      "other_router_attempts_today": 0,
+      "other_router_latest_attempt_utc": "2026-11-07T00:57:13.300000Z",
+      "production_dispatch_authorized": false,
+      "route": "kilo",
+      "shared_ip_identity_verified": false
+    },
+    {
+      "combined_observed_attempts_today_minimum": 1,
+      "continuous_herdr_route_active": false,
+      "decision": "HOLD",
+      "existing_9router_successes_today": 0,
+      "external_account_billing_verified": false,
+      "global_upstream_quota_available": "UNKNOWN",
+      "herdr_local_allowance_available": false,
+      "herdr_local_started_or_observed_today": 1,
+      "other_router_attempts_last_24h": 0,
+      "other_router_attempts_today": 0,
+      "other_router_latest_attempt_utc": "2026-10-31T14:55:49.804000Z",
+      "production_dispatch_authorized": false,
+      "route": "ovh",
+      "shared_ip_identity_verified": false
+    },
+    {
+      "combined_observed_attempts_today_minimum": 1,
+      "continuous_herdr_route_active": false,
+      "decision": "HOLD",
+      "existing_9router_successes_today": 0,
+      "external_account_billing_verified": false,
+      "global_upstream_quota_available": "UNKNOWN",
+      "herdr_local_allowance_available": false,
+      "herdr_local_started_or_observed_today": 1,
+      "other_router_attempts_last_24h": 0,
+      "other_router_attempts_today": 0,
+      "other_router_latest_attempt_utc": "2026-11-04T21:57:28.111000Z",
+      "production_dispatch_authorized": false,
+      "route": "horde",
+      "shared_ip_identity_verified": false
+    }
+  ],
+  "schema": 1,
+  "unattended_dispatch_authorized": false,
+  "unpaired_9router_inflight_attempts": 0
+}

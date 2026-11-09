@@ -805,3 +805,71 @@ https://kilo.ai/docs/gateway/authentication
 https://openrouter.ai/collections/free-models/
 https://docs.cohere.com/docs/north-mini-code-1.0
 https://developers.cloudflare.com/workers-ai/platform/pricing/
+
+## Fourth HERDR route: Deathstar local Qwen3 Ollama (Nov 9)
+
+This is an already-hosted localhost API with no cloud-provider billing,
+not an eleventh independent external free account/quota group.
+Local inference still consumes electricity.
+
+Read-only fleet inventory found an installed 378 MiB
+qwen3-0.6b:latest in Ollama on Deathstar, with approximately
+17 GiB available RAM. Ollama's /api/ps initially showed no
+resident model. A read-only /api/show inspection found a
+13-character model template without Qwen ChatML role tokens.
+Ordinary chat/generate tests gave unrelated answers. Using
+a Qwen ChatML request-local raw prompt, think=false,
+keep_alive=0, and a 32-token limit returned HTTP 200,
+exactly ORBIT and normal stop in 1.18 seconds in the
+direct localhost test. No Modelfile or server config was edited.
+
+The new herdr_deathstar_local_canary.py executed a real
+hash-verified HERDR 0.9.1 guest on Destroyer within a
+rootless, network-unshared Bubblewrap sandbox. It used
+an ephemeral AF_UNIX broker and existing host-only
+SSH authentication to reach Deathstar's 127.0.0.1:11434
+Ollama endpoint. Agent forwarding and SSH forwarding
+were disabled; no private credentials or model raw text
+were exported into the guest. The allowlisted remote script
+verified the exact installed model size below 1 GiB,
+zero initially loaded models and >2 GiB available memory.
+The fixed generation used an exact model, fixed synthetic
+prompt, no cloud endpoint and keep_alive=0.
+
+A physical live HERDR canary passed: HTTP 200, exact ORBIT,
+matching HERDR/broker receipt, expected model identity and
+normal model stop. A later read-only /api/ps showed zero
+models loaded. An offline physical supervisor mock also
+passed with durable start and terminal receipts, and
+rejected the next same-day attempt with zero extra model calls.
+
+The research supervisor now has FOUR discrete routes:
+ovh, kilo, horde (external), and deathstar (local).
+Deathstar's previously witnessed live result is stored as
+2026-11-09-DEATHSTAR-LOCAL-HERDR-WITNESS.json and was
+imported into the pinned private Destroyer daily journal
+only as a prior_observation, NOT as a fabricated
+start-before-network receipt. The journal now has four
+November 9 records; all four routes are ineligible
+for another same-day test. A reimport was denied.
+
+The updated read-only 9router/HERDR reconciliation
+explicitly distinguishes three external provider sources
+from the one local Deathstar route. Sanitized evidence:
+2026-11-09-CROSS-CONSUMER-FREE-USE-AUDIT-WITH-LOCAL.json.
+
+Xwing LM Studio's loaded large model timed out without
+final text; OptiPlex's loaded 0.8B model returned text
+but failed the exact answer. Both remain HOLD rather
+than being admitted on connectivity alone.
+
+One synthetic exact-answer success is not a general
+quality benchmark, and the broker receipt is local
+first-party evidence, not independent signed custody.
+No continuously running worker, production endpoint,
+privacy policy or account billing gate was modified.
+
+Official documentation:
+https://github.com/QwenLM/Qwen3/blob/main/docs/source/getting_started/concepts.md
+https://docs.ollama.com/api
+https://lmstudio.ai/docs/developer/openai-compat

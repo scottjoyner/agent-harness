@@ -17,6 +17,8 @@ import stat
 import sys
 
 ROUTES = ("kilo", "ovh", "horde")
+LOCAL_ROUTES = ("deathstar",)
+PLAN_ROUTES = set(ROUTES + LOCAL_ROUTES)
 SOURCE_MAX = 40 * 1024 * 1024
 MAX_LINE_BYTES = 256 * 1024
 MAX_JSON_BYTES = 256 * 1024
@@ -166,7 +168,7 @@ def reconcile(router: dict, herdr: dict, *, now: dt.datetime) -> dict:
             or herdr.get("paid_fallback_enabled") is not False
             or herdr.get("background_dispatch_enabled") is not False
             or not isinstance(herdr.get("route_states"), dict)
-            or set(herdr["route_states"]) != set(ROUTES)):
+            or set(herdr["route_states"]) != PLAN_ROUTES):
         raise Hold("Missing, stale or untrusted HERDR research plan")
     if router.get("source") != "9router_local_receipts_model_attempt" or set(router.get("routes", {})) != set(ROUTES):
         raise Hold("Missing or wrongly scoped router source")
@@ -197,13 +199,33 @@ def reconcile(router: dict, herdr: dict, *, now: dt.datetime) -> dict:
             "production_dispatch_authorized": False,
             "decision": "HOLD",
         })
+    local = herdr["route_states"]["deathstar"]
+    if (local.get("route") != "deathstar"
+            or local.get("utc_day") != day
+            or local.get("disabled_for_real_tasks") is not True
+            or type(local.get("eligible_for_single_synthetic")) is not bool
+            or type(local.get("started_today")) is not int):
+        raise Hold("Missing or malformed local research route")
+    local_detail = {
+        "route": "deathstar",
+        "endpoint": "deathstar_localhost_ollama",
+        "third_party_cloud_quota": "NOT_APPLICABLE",
+        "herdr_local_started_or_observed_today": local["started_today"],
+        "herdr_local_allowance_available": local["eligible_for_single_synthetic"],
+        "local_model_quality": "ONE_SYNTHETIC_EXACT_ANSWER_OBSERVED",
+        "continuous_herdr_route_active": False,
+        "production_dispatch_authorized": False,
+        "decision": "HOLD",
+    }
     return {
         "schema": 1,
         "mode": "CROSS_CONSUMER_OBSERVATION_ONLY",
         "as_of_utc": now.isoformat().replace("+00:00", "Z"),
         "producer_source": "9router_user_local_receipts",
         "herdr_source": "destroyer_local_plan",
-        "observed_route_count": len(details),
+        "observed_route_count": len(details) + 1,
+        "external_route_count": len(details),
+        "local_route_count": len(LOCAL_ROUTES),
         "provider_requests_sent": 0,
         "production_dispatch_authorized": False,
         "unattended_dispatch_authorized": False,
@@ -212,6 +234,7 @@ def reconcile(router: dict, herdr: dict, *, now: dt.datetime) -> dict:
         "unpaired_9router_inflight_attempts": router["unpaired_inflight_attempts"],
         "decision": "HOLD",
         "routes": details,
+        "local_routes": [local_detail],
     }
 
 

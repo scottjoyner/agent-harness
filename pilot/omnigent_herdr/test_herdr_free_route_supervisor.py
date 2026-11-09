@@ -28,6 +28,9 @@ def good_runner(route, binary, *, offline):
             "exact_answer_passed": True,
             "gateway_self_reported_zero_charge": True,
             "gateway_model_identity_matched": True,
+            "local_zero_cloud_cost": True,
+            "model_identity_verified": True,
+            "local_model_done_normally": True,
             "provider_requests_sent": 1,
         })
     else:
@@ -59,7 +62,9 @@ class SafeControllerTests(unittest.TestCase):
         self.assertEqual(len(rows),3)
         self.assertEqual({r["kind"] for r in rows},{"prior_observation"})
         today=sup.plan(rows,day=self.day)
-        self.assertFalse(any(r["eligible_for_single_synthetic"] for r in today["route_states"].values()))
+        self.assertFalse(any(today["route_states"][r]["eligible_for_single_synthetic"]
+                             for r in sup.PUBLIC_ROUTES))
+        self.assertTrue(today["route_states"]["deathstar"]["eligible_for_single_synthetic"])
         tomorrow=sup.plan(rows,day="2026-11-10")
         self.assertTrue(all(r["eligible_for_single_synthetic"] for r in tomorrow["route_states"].values()))
         with self.assertRaises(sup.Hold):
@@ -95,6 +100,42 @@ class SafeControllerTests(unittest.TestCase):
         self.assertFalse(sup.plan(rows,day=self.day)["route_states"]["ovh"]["eligible_for_single_synthetic"])
         self.assertTrue(sup.plan(rows,day="2026-11-10")["route_states"]["ovh"]["eligible_for_single_synthetic"])
 
+    def test_deathstar_local_verdict_requires_correctness_and_zero_cloud(self):
+        base=good_runner("deathstar",self.binary,offline=False)
+        self.assertTrue(sup.validate_canary_result("deathstar",base,offline=False))
+        for field in ("local_zero_cloud_cost","model_identity_verified",
+                      "local_model_done_normally","exact_answer_passed"):
+            bad=dict(base);bad[field]=False
+            with self.subTest(field=field):
+                self.assertFalse(sup.validate_canary_result("deathstar",bad,offline=False))
+        self.assertFalse(sup.validate_canary_result("deathstar",{},offline=False))
+
+    def test_deathstar_observation_import_is_deny_only(self):
+        witness=json.loads((pathlib.Path(__file__).parent /
+            "2026-11-09-DEATHSTAR-LOCAL-HERDR-WITNESS.json").read_text())
+        sup.append_event(self.state/"receipts.jsonl",{
+            "schema":1,"route":"ovh","kind":"prior_observation",
+            "utc_day":self.day,"outcome":"historical_local_witness",
+        })
+        with (patch.object(sup.socket,"gethostname",return_value="destroyer"),
+              patch.object(sup.pathlib.Path,"home",return_value=pathlib.Path(self.tmp.name)),
+              patch.object(sup,"LIVE_STATE_RELATIVE",pathlib.Path("state"))):
+            out=sup.import_local_witness(self.state,witness,day=self.day)
+            self.assertEqual(out["new_model_calls"],0)
+            self.assertTrue(out["historical_observation_added"])
+            prior=sup.read_journal(self.state/"receipts.jsonl")
+            self.assertEqual([x["route"] for x in prior],["ovh","deathstar"])
+            self.assertFalse(sup.plan(prior,day=self.day)["route_states"]["deathstar"]["eligible_for_single_synthetic"])
+            with self.assertRaises(sup.Hold):
+                sup.import_local_witness(self.state,witness,day=self.day)
+            import copy
+            for field,value in (("model_id","different"),("exact_answer_passed",False),
+                                ("cloud_inference_requests",1),("herdr_attributed",False),
+                                ("provider_credentials_used",True),("date","2026-11-08")):
+                bad=copy.deepcopy(witness);bad[field]=value
+                with self.subTest(field=field),self.assertRaises(sup.Hold):
+                    sup.import_local_witness(self.state,bad,day=self.day)
+
     def test_default_plan_is_read_only(self):
         status = sup.plan([], day=self.day)
         self.assertFalse(status["background_dispatch_enabled"])
@@ -117,14 +158,14 @@ class SafeControllerTests(unittest.TestCase):
                         runner=good_runner, today=self.day)
         self.assertEqual(len(sup.read_journal(self.state / "receipts.jsonl")), 2)
 
-    def test_three_routes_use_independent_daily_slots(self):
+    def test_four_routes_use_independent_daily_slots(self):
         for route in sup.ROUTES:
             sup.execute(self.state, self.binary, route, offline=True,
                         runner=good_runner, today=self.day)
         state=sup.plan(sup.read_journal(self.state / "receipts.jsonl"), day=self.day)
         self.assertEqual({k for k,v in state["route_states"].items()
                           if v["eligible_for_single_synthetic"]}, set())
-        self.assertEqual(len(sup.read_journal(self.state / "receipts.jsonl")), 6)
+        self.assertEqual(len(sup.read_journal(self.state / "receipts.jsonl")), 8)
 
     def test_future_day_permits_one_only_after_completed_prior_day(self):
         sup.execute(self.state,self.binary,"kilo",offline=True,

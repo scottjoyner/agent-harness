@@ -20,7 +20,9 @@ import stat
 from collections import Counter
 from typing import Callable
 
-ROUTES = ("ovh", "kilo", "horde")
+PUBLIC_ROUTES = ("ovh", "kilo", "horde")
+LOCAL_ROUTES = ("deathstar",)
+ROUTES = PUBLIC_ROUTES + LOCAL_ROUTES
 PRIOR_WITNESS_MODEL_BY_ROUTE = {
     "ovh": "Mistral-Small-3.2-24B-Instruct-2506",
     "kilo": "cohere/north-mini-code:free",
@@ -251,7 +253,7 @@ def import_prior_witness(state: pathlib.Path, witness: dict, *,
                 or row.get("independent_provider_invoice_attested") is not False):
             raise Hold("Prior witness cannot be treated as a route attempt")
         observed_routes.append(route)
-    if set(observed_routes) != set(ROUTES):
+    if set(observed_routes) != set(PUBLIC_ROUTES):
         raise Hold("Prior witness route coverage does not match")
     valid_private_dir(state, create=True)
     lock = state / ".lock"
@@ -269,7 +271,7 @@ def import_prior_witness(state: pathlib.Path, witness: dict, *,
         path = state / "receipts.jsonl"
         if read_journal(path):
             raise Hold("Historical import allowed only on a fresh journal")
-        for route in ROUTES:
+        for route in PUBLIC_ROUTES:
             append_event(path, {
                 "schema": SCHEMA, "route": route,
                 "kind": "prior_observation", "utc_day": expected_day,
@@ -277,10 +279,105 @@ def import_prior_witness(state: pathlib.Path, witness: dict, *,
             })
     finally:
         os.close(fd)
-    return {"historical_observations_consumed": len(ROUTES), "day": expected_day,
+    return {"historical_observations_consumed": len(PUBLIC_ROUTES), "day": expected_day,
             "independent_provider_billing_verified": False,
             "historical_pre_dispatch_journal_verified": False,
             "background_dispatch_enabled": False, "decision": "HOLD"}
+
+
+def import_local_witness(state: pathlib.Path, witness: dict, *,
+                         day: str | None = None) -> dict:
+    """Consume a pre-existing successful Deathstar canary as historical use.
+
+    Import is deny-only; it NEVER fabricates a start-before-request receipt,
+    signs a local record, changes Ollama, or makes a model call.
+    """
+    expected_day = day or utc_now().date().isoformat()
+    if (socket.gethostname() != "destroyer"
+            or state != pathlib.Path.home() / LIVE_STATE_RELATIVE):
+        raise Hold("Local witness requires Destroyer's pinned quota journal")
+    if (not isinstance(witness,dict)
+            or witness.get("schema") != 1
+            or witness.get("date") != expected_day
+            or witness.get("scope") != "RESEARCH_ONLY_LOCAL_SYNTHETIC"
+            or witness.get("host") != "destroyer"
+            or witness.get("remote_node") != "deathstar"
+            or witness.get("model_id") != "qwen3-0.6b:latest"
+            or witness.get("provider_http_status") != 200
+            or witness.get("herdr_attributed") is not True
+            or witness.get("broker_receipt_match") is not True
+            or witness.get("exact_answer_passed") is not True
+            or witness.get("model_identity_verified") is not True
+            or witness.get("local_model_done_normally") is not True
+            or witness.get("cloud_inference_requests") != 0
+            or witness.get("provider_credentials_used") is not False
+            or witness.get("production_dispatch_authorized") is not False):
+        raise Hold("Unverified local canary source evidence")
+    valid_private_dir(state,create=False)
+    if not state.is_dir():
+        raise Hold("Previously initialized quota journal required")
+    lock_path=state / ".lock"
+    if lock_path.is_symlink():
+        raise Hold("Unsafe quota lock")
+    fd=os.open(lock_path,os.O_RDWR|os.O_CREAT|getattr(os,"O_NOFOLLOW",0),0o600)
+    try:
+        st=os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1 or st.st_uid!=os.getuid() or st.st_mode & 0o077:
+            raise Hold("Invalid quota lock")
+        try:
+            fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise Hold("Concurrent journal import") from exc
+        path=state / "receipts.jsonl"
+        prior=read_journal(path)
+        if not prior:
+            raise Hold("Expected earlier free-route observations")
+        if not plan(prior,day=expected_day)["route_states"]["deathstar"]["eligible_for_single_synthetic"]:
+            raise Hold("Deathstar local route already recorded or incomplete")
+        append_event(path,{
+            "schema":SCHEMA,"route":"deathstar","kind":"prior_observation",
+            "utc_day":expected_day,"outcome":"historical_local_witness"
+        })
+    finally:
+        os.close(fd)
+    return {"route":"deathstar","date":expected_day,
+            "historical_observation_added":True,
+            "new_model_calls":0,
+            "signed_independent_custody":False,
+            "decision":"HOLD"}
+
+
+def validate_canary_result(route: str, result: dict, *, offline: bool) -> bool:
+    """An exact route, receipt, quality and billing-scope verdict."""
+    if route not in ROUTES or not isinstance(result,dict):
+        return False
+    base = (
+        result.get("herdr_broker_roundtrip_verified") is True
+        and result.get("broker_messages_accepted") == 1
+        and result.get("production_dispatch_authorized") is False
+        and result.get("credential_used") is False
+    )
+    if offline:
+        return base
+    base = base and (
+        result.get("herdr_attributed") is True
+        and result.get("provider_http_status") == 200
+        and result.get("model_response_received") is True
+        and result.get("exact_answer_passed") is True
+        and result.get("provider_requests_sent") == 1
+    )
+    if route == "kilo":
+        base = base and (
+            result.get("gateway_self_reported_zero_charge") is True
+            and result.get("gateway_model_identity_matched") is True
+        )
+    if route == "deathstar":
+        base = base and (
+            result.get("local_zero_cloud_cost") is True
+            and result.get("model_identity_verified") is True
+            and result.get("local_model_done_normally") is True
+        )
+    return bool(base)
 
 
 def canary_runner(route: str, binary: pathlib.Path, *, offline: bool) -> dict:
@@ -288,7 +385,9 @@ def canary_runner(route: str, binary: pathlib.Path, *, offline: bool) -> dict:
     from herdr_ovh_anonymous_canary import run as ovh
     from herdr_kilo_anonymous_canary import run as kilo
     from herdr_horde_anonymous_canary import run as horde
-    routes = {"ovh": ovh, "kilo": kilo, "horde": horde}
+    from herdr_deathstar_local_canary import run as deathstar
+    routes = {"ovh": ovh, "kilo": kilo, "horde": horde,
+              "deathstar": deathstar}
     return routes[route](str(binary), offline=offline)
 
 
@@ -338,19 +437,7 @@ def execute(state: pathlib.Path, binary: pathlib.Path, route: str, *,
             result = (runner or canary_runner)(route, binary, offline=offline)
             if not isinstance(result, dict):
                 raise Hold("Canary returned non-object evidence")
-            passed = (result.get("herdr_broker_roundtrip_verified") is True
-                      and result.get("broker_messages_accepted") == 1
-                      and result.get("production_dispatch_authorized") is False
-                      and result.get("credential_used") is False
-                      and (offline or (
-                          result.get("herdr_attributed") is True
-                          and result.get("provider_http_status") == 200
-                          and result.get("model_response_received") is True
-                          and result.get("exact_answer_passed") is True
-                          and result.get("provider_requests_sent") == 1
-                          and (route != "kilo" or (
-                              result.get("gateway_self_reported_zero_charge") is True
-                              and result.get("gateway_model_identity_matched") is True)))))
+            passed = validate_canary_result(route, result, offline=offline)
             outcome = "mock_pass" if passed and offline else "canary_pass" if passed else "held_or_failed"
         except BaseException:
             outcome = "runner_exception"
@@ -379,7 +466,19 @@ def main() -> int:
     parser.add_argument("--route", choices=ROUTES)
     parser.add_argument("--import-prior-witness", type=pathlib.Path,
                         help="Explicitly initialize a fresh journal with historical route observations only")
+    parser.add_argument("--import-local-witness", type=pathlib.Path,
+                        help="Record the already observed Deathstar local model result; no inference")
     args = parser.parse_args()
+    if args.import_local_witness:
+        if args.execute or args.offline or args.route or args.herdr or args.import_prior_witness:
+            raise SystemExit("HOLD: local historical import cannot dispatch")
+        src=args.import_local_witness
+        if not src.is_file() or src.is_symlink() or src.stat().st_size>20_000:
+            raise SystemExit("HOLD: invalid local historical source")
+        evidence=json.loads(src.read_text(encoding="utf-8"),
+                            object_pairs_hook=unique_pairs,parse_constant=bad_constant)
+        print(json.dumps(import_local_witness(args.state,evidence),indent=2,sort_keys=True))
+        return 0
     if args.import_prior_witness:
         if args.execute or args.offline or args.route or args.herdr:
             raise SystemExit("HOLD: historical import cannot dispatch")

@@ -363,3 +363,28 @@ Offline tests cover billing and identity mismatch. Historical
 live Kilo responses remain UNVERIFIED for billing and quality.
 No new provider requests, background jobs, production changes
 or secret access occurred in this iteration.
+
+## Four-route real HERDR execution coverage, local Deathstar included
+
+The Deathstar preinstalled Qwen3 0.6B Ollama route passed
+a real isolated HERDR control-plane and model-generation
+canary through a one-shot Unix socket broker, authenticated
+host-to-host SSH and Deathstar's localhost Ollama endpoint.
+The output matched the exact ORBIT synthetic test;
+HTTP 200, exact model, normal stop, and matching HERDR
+broker receipt were witnessed. No cloud model call was made.
+A separate read-only post-run check confirmed no Ollama
+model remained loaded.
+
+The physical offline supervisor test also passed one
+mock request with a durable start/result pair and refused
+its duplicate. The earlier real local response was imported
+as a historical observation into Destroyer's private
+daily quota journal. It was not represented as a
+pre-dispatch receipt. A second import was rejected, and
+all four research routes are accounted for today.
+
+The cross-consumer auditor reports three third-party
+free routes plus one separate local route. Existing
+account-backed candidate providers remain unadmitted,
+and all production decisions remain HOLD.

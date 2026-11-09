@@ -59,6 +59,22 @@ class CrossConsumerTests(unittest.TestCase):
         r=audit.load_router_events(self.path,now=NOW)
         self.assertEqual(sum(x["total_attempts_in_source"] for x in r["routes"].values()),0)
 
+    def test_plan_missing_local_route_fails_closed(self):
+        router={"source":"9router_local_receipts_model_attempt",
+                "routes":{r:{"attempts_today_utc":0,"attempts_last_24h":0,
+                             "successes_today_utc":0,"latest_attempt_utc":None}
+                          for r in audit.ROUTES},
+                "unpaired_inflight_attempts":0}
+        plan={"mode":"RESEARCH_ONLY_PUBLIC_SYNTHETIC","decision":"HOLD",
+              "day":NOW_DAY,"real_tasks_authorized":False,
+              "paid_fallback_enabled":False,"background_dispatch_enabled":False,
+              "route_states":{r:{"route":r,"utc_day":NOW_DAY,
+                                 "disabled_for_real_tasks":True,
+                                 "eligible_for_single_synthetic":False,"started_today":1}
+                              for r in audit.ROUTES}}
+        with self.assertRaises(audit.Hold):
+            audit.reconcile(router,plan,now=NOW)
+
     def test_missing_or_duplicate_evidence_blocks(self):
         for rows in (
             [fixture("model-attempt")],
@@ -113,11 +129,15 @@ class CrossConsumerTests(unittest.TestCase):
                 route:{"route":route,"utc_day":NOW_DAY,
                        "disabled_for_real_tasks":True,
                        "eligible_for_single_synthetic":False,
-                       "started_today":1} for route in audit.ROUTES
+                       "started_today":1} for route in audit.PLAN_ROUTES
             },
         }
         result=audit.reconcile(router,herdr,now=NOW)
-        self.assertEqual(result["observed_route_count"],3)
+        self.assertEqual(result["observed_route_count"],4)
+        self.assertEqual(result["external_route_count"],3)
+        self.assertEqual(result["local_route_count"],1)
+        self.assertEqual(result["local_routes"][0]["route"],"deathstar")
+        self.assertEqual(result["local_routes"][0]["third_party_cloud_quota"],"NOT_APPLICABLE")
         self.assertFalse(result["cross_host_shared_quota_reservation"])
         self.assertFalse(result["production_dispatch_authorized"])
         self.assertEqual(result["routes"][0]["combined_observed_attempts_today_minimum"],2)
