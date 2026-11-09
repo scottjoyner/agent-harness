@@ -411,3 +411,52 @@ This research tree does not activate, install, alter production routes,
 use account credentials or silently fall back to paid models. No
 externally callable provider endpoint passed the independent
 credential, quota, custody and egress boundary in this work.
+
+## Live OpenRouter public catalog acceptance (2026-11-09)
+
+OpenRouter documents \`GET /api/v1/models\`, including model IDs
+and exact published input/output pricing. It independently documents
+\`GET /api/v1/key\`, with account-specific Free-model daily request
+remaining/limits, and free-variant account-wide quotas. See:
+
+- https://openrouter.ai/docs/api/api-reference/models/get-models
+- https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key
+- https://openrouter.ai/collections/free-models
+- https://openrouter.ai/liquid/lfm-3-1.7b%3Afree/
+
+New \`live_public_free_catalog.py\` is an **opt-in, public metadata
+GET-only** rate witness. It reads the research registry (never local
+credentials), derives only the exact OpenRouter \`:free\` allowlist,
+performs a bounded HTTPS \`GET /api/v1/models?q=...\` for each,
+forbids redirects, validates response size, exact ID uniqueness,
+and zero published input/output text price. It never authorizes
+HERDR inference, provisioning, paid fallback or external dispatch.
+
+Fleet Commander ran this from Destroyer's host namespace on
+2026-11-09, with source files delivered into a private temporary
+directory and automatically cleaned afterwards. Two HTTP GETs
+returned:
+
+| Exact model | Exact model found | Input price | Output price |
+| --- | --- | --- | --- |
+| \`liquid/lfm-3-1.7b:free\` | yes | $0 | $0 |
+| \`google/gemma-4-26b-a4b-it:free\` | yes | $0 | $0 |
+
+This is a **live pricing/catalog acceptance**, not HERDR traffic.
+There were zero credentials, zero inference requests, and no
+provider invoice/Free daily account witness. The attempted read-only
+authenticated key-limit check was refused by the execution
+environment's safety controls; no secret was transmitted or exposed
+and **no workaround was attempted**.
+
+An unauthenticated GET to an incorrectly formatted per-model URL
+returned 404; the supported public \`/api/v1/models?q=...\` catalog
+returned HTTP 200 and exact price evidence. Do not interpret that
+404 as model unavailability.
+
+**Next gate:** independently obtain approved, sanitized
+\`GET /api/v1/key\` Free daily quota evidence using an authorized
+account interface and verify privacy, key owner, network broker and
+provider-side zero-charge receipt. Then separately approve one
+exact-model synthetic request through HERDR's managed OpenCode
+agent. No such request is authorized by this research test.

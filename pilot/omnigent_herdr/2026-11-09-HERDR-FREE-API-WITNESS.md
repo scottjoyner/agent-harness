@@ -208,3 +208,18 @@ approved OpenRouter \`:free\` canary, but no external broker is authorized.
 The 7 distinct candidate quota groups remain unadmitted. Do not treat
 an OpenCode session, historical free-labelled use or a stored key
 as independently witnessed HERDR API utilization.
+
+## Live unauthenticated OpenRouter catalog rate witness
+
+Destroyer performed exactly two read-only public OpenRouter model
+catalog requests. Exact IDs \`liquid/lfm-3-1.7b:free\` and
+\`google/gemma-4-26b-a4b-it:free\` both resolved uniquely, returned
+price strings of zero for text input/output, and yielded no errors.
+The new bounded, redirect-denying, noncredentialed
+\`live_public_free_catalog.py\` provides reproducibility.
+
+No provider key or paid route was accessed. An authenticated
+account-limit GET was blocked by environment safety controls; the
+live account quota and HERDR inference gates remain HOLD. The
+original HERDR session tests, local free provider observations,
+and no-production-change boundaries are unaffected.
