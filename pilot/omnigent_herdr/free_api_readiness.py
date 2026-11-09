@@ -79,6 +79,19 @@ def validate_registry(registry: dict) -> list[dict]:
     return rows
 
 
+def _unique_pairs(pairs: list[tuple[str, object]]) -> dict:
+    out = {}
+    for name, value in pairs:
+        if name in out:
+            raise ValueError("Duplicate JSON field")
+        out[name] = value
+    return out
+
+
+def _reject_constant(name: str) -> None:
+    raise ValueError("Invalid JSON numeric constant")
+
+
 def load_claims(paths: list[Path]) -> list[dict]:
     claims = []
     for path in paths:
@@ -89,9 +102,10 @@ def load_claims(paths: list[Path]) -> list[dict]:
                 if not line.strip():
                     continue
                 try:
-                    entry = json.loads(line)
-                except json.JSONDecodeError as exc:
-                    raise ValueError(f"Bad JSONL line {line_number}") from exc
+                    entry = json.loads(line, object_pairs_hook=_unique_pairs,
+                                       parse_constant=_reject_constant)
+                except (json.JSONDecodeError, ValueError) as exc:
+                    raise ValueError(f"Bad or ambiguous JSONL line {line_number}") from exc
                 if not isinstance(entry, dict):
                     raise ValueError("Receipt must be an object")
                 # Only counters are exported. Never include prompt, tokens or secrets.
@@ -110,8 +124,12 @@ def report(registry: dict, receipts: list[dict] | None = None) -> dict:
     rejected = 0
     positive_charge_claims = 0
     for entry in receipts:
-        key = (entry.get("product"), entry.get("model_id"))
-        state = entry.get("status")
+        product, model, state = (entry.get(k) for k in ("product", "model_id", "status"))
+        if (not isinstance(product, str) or not isinstance(model, str)
+                or not isinstance(state, str)):
+            rejected += 1
+            continue
+        key = (product, model)
         if (key not in allowed or state not in STATUSES or
             (key[0] == "opencode-console" and entry.get("client") != "opencode")):
             rejected += 1
@@ -139,6 +157,13 @@ def report(registry: dict, receipts: list[dict] | None = None) -> dict:
             "decision": "HOLD",
         })
     pools = sorted({r["quota_pool"] for r in rows if r["quota_pool"]})
+    documented_free_pools = sorted({
+        r["quota_pool"] for r in rows
+        if r["kind"] in {"direct", "client_restricted"}
+        and r["public_free_text"] is True
+    })
+    unknown_products = sorted(r["product"] for r in rows if r["kind"] == "unverified")
+    aggregator_products = sorted(r["product"] for r in rows if r["kind"] == "aggregator")
     return {
         "schema": 1,
         "mode": "OFFLINE_RESEARCH_ONLY",
@@ -148,6 +173,12 @@ def report(registry: dict, receipts: list[dict] | None = None) -> dict:
         "agent_dispatch_authorized": False,
         "declared_quota_group_count": len(pools),
         "declared_quota_groups": pools,
+        "documented_public_free_rate_quota_group_count": len(documented_free_pools),
+        "documented_public_free_rate_quota_groups": documented_free_pools,
+        "account_entitlement_proven_free_groups": [],
+        "independently_confirmed_herdr_active_groups": [],
+        "unverified_products": unknown_products,
+        "aggregator_only_products": aggregator_products,
         "observed_receipts_are_untrusted_claims": True,
         "rejected_claims": rejected,
         "positive_charge_claims_need_independent_review": positive_charge_claims,
@@ -161,9 +192,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--registry", type=Path, default=Path(__file__).with_name("free_api_candidates.json"))
     parser.add_argument("--receipts", type=Path, nargs="*", default=[])
+    parser.add_argument("--router-events", type=Path, nargs="*", default=[])
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
-    output = report(json.loads(args.registry.read_text(encoding="utf-8")), load_claims(args.receipts))
+    registry = json.loads(args.registry.read_text(encoding="utf-8"))
+    output = report(registry, load_claims(args.receipts))
+    if args.router_events:
+        # In-band import keeps the normal offline path dependency-free.
+        from auto_router_herdr_projection import project
+        output["auto_router_herdr_claims"] = project(registry, load_claims(args.router_events))
     if args.json:
         print(json.dumps(output, sort_keys=True, indent=2))
     else:

@@ -63,3 +63,52 @@ No HERDR model calls were run. Do not relax global AppArmor protections.
 
 The user-requested six-hour watch schedule is **not** modified or triggered.
 This inventory is neither watch notification authority nor production admission.
+
+## HERDR attribution from existing Auto-Router events
+
+Auto-Router `src/auto_router/route_events.py` (reviewed in
+`wt-auto-router-provider-usage-20261102` at `bbadc72`) emits
+`router.execution_stage.completed` records with a `payload` containing
+`agent`, `agent_run_id`, `request_id`, `correlation_id`, `provider_id`,
+`provider_model`, `status`, `stage`, `status_code`, token counts and
+`token_usage_source`. This is an internal **reported event format**, not a
+provider-attested usage or billing receipt.
+
+`auto_router_herdr_projection.py --events PATH.jsonl` reads only explicitly
+supplied local files, rejects wrong agent, missing attribution, mixed product or
+model IDs, non-final stages, non-2xx responses, missing provider-reported
+output tokens, duplicates and client-restricted Console shortcuts. It gives
+one count per exact product/model. No untrusted report can admit a route.
+
+For a combined view:
+
+```bash
+python3 -B pilot/omnigent_herdr/free_api_readiness.py --json \\
+  --router-events /path/to/redacted-operator-export.jsonl
+```
+
+**Do not** copy out production database rows containing prompts, user
+metadata, keys, token-bearing URLs or other sensitive information just to
+exercise the diagnostic. Where a separately authorized, sanitized export is
+unavailable, run without `--router-events` and keep usage UNKNOWN.
+No router events were collected or inferred in the 2026-11-09 witness.
+
+## Additional public opportunities held out of dispatch inventory
+
+Cerebras publishes a $0 Free plan, but the available documentation does
+not independently prove a current Free text rate/entitlement for a
+specific model ID in the intended account. Hugging Face gives free
+accounts a small monthly Inference Providers credit ($0.10 as published),
+but routed calls use provider pay-as-you-go prices and this is not a
+permanently zero-priced API route. Neither is counted as an additional
+admitted quota group. Direct xAI remains unproven.
+
+Official references:
+- https://inference-docs.cerebras.ai/support/pricing
+- https://huggingface.co/docs/inference-providers/pricing
+- https://docs.x.ai/developers/rate-limits
+
+Seven quota groups have a documented candidate Free text rate,
+but **zero** currently have independent HERDR-account Free admission and
+independently verifiable HERDR provider usage. Gateway aliases are
+excluded and no observed local route event can promote that count.

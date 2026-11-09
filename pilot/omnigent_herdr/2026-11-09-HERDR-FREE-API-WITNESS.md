@@ -64,3 +64,31 @@ zero actual traffic. The authoritative fact is **usage unverified**.
 
 Stop condition: no paid fallback, console-to-Zen rate transfer, unconstrained
 model aliases, unsolicited metadata scans, or AppArmor relaxation.
+
+## 2026-11-09 incremental read-only attribution review
+
+A separate Auto-Router research worktree at `bbadc72` documents the
+internal `router.execution_stage.completed` event payload and strict
+provider-reported token accounting. The new offline
+`auto_router_herdr_projection.py` maps only explicitly tagged HERDR
+final-stage events with exact product/model IDs. Missing or ambiguous source
+records fail closed, and the projection **cannot** independently prove
+inference, zero charges, privacy guarantees, or authorization. No actual
+provider or HERDR execution records were ingested in this check.
+
+## Network-denied integration execution (Destroyer)
+
+The exact research files `free_api_candidates.json`,
+`free_api_readiness.py`, and `auto_router_herdr_projection.py` were
+transported through existing SSH as disposable, source-only tar contents
+to a private temporary directory on Destroyer. The guarded projection
+was then run under rootless Bubblewrap with a minimal root, no network,
+no host-home mount, all Linux capabilities dropped, and its only code
+mount read-only. It returned decision HOLD, zero provider requests,
+zero external billing verification and zero independent source custody
+verification. The source scratch directory was deleted by the shell trap.
+No HERDR model or real account token was used. This qualifies only
+the offline audit's ability to run in the strict sandbox.
+
+Auto-Router event projection additionally rejects ambiguous JSONL,
+unhashable product/model identities, and fabricated token/agent fields.

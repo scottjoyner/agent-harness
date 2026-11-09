@@ -20,6 +20,11 @@ class FreeAPIReadinessTests(unittest.TestCase):
         self.assertFalse(out["agent_dispatch_authorized"])
         self.assertFalse(out["independent_inference_verified"])
         self.assertEqual(out["provider_requests_sent"], 0)
+        self.assertEqual(out["documented_public_free_rate_quota_group_count"], 7)
+        self.assertEqual(out["account_entitlement_proven_free_groups"], [])
+        self.assertEqual(out["independently_confirmed_herdr_active_groups"], [])
+        self.assertEqual(out["unverified_products"], ["xai-direct"])
+        self.assertEqual(set(out["aggregator_only_products"]), {"9router", "omniroute", "kilo"})
         self.assertTrue(all(c["decision"] == "HOLD" for c in out["candidates"]))
 
     def test_console_and_zen_are_distinct(self):
@@ -107,6 +112,28 @@ class FreeAPIReadinessTests(unittest.TestCase):
         damaged["candidates"][0]["public_free_text"] = False
         with self.assertRaises(ValueError):
             validate_registry(damaged)
+
+    def test_jsonl_duplicate_fields_and_nan_are_rejected(self):
+        import tempfile
+        from free_api_readiness import load_claims
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "untrusted.jsonl"
+            for line in ('{"product":"cohere-direct","product":"openrouter"}',
+                         '{"status":NaN}'):
+                path.write_text(line + "\n", encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    load_claims([path])
+
+    def test_malformed_claim_identity_does_not_crash(self):
+        from free_api_readiness import report
+        malformed = [
+            {"product": ["cohere-direct"], "model_id": "north-mini-code-1.0", "status": "succeeded"},
+            {"product": "cohere-direct", "model_id": {}, "status": "succeeded"},
+            {"product": "cohere-direct", "model_id": "north-mini-code-1.0", "status": []},
+        ]
+        out = report(REGISTRY, malformed)
+        self.assertEqual(out["rejected_claims"], 3)
+        self.assertFalse(out["independent_inference_verified"])
 
 
 if __name__ == "__main__":
