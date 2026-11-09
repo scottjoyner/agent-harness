@@ -306,3 +306,23 @@ Cohere, Google, Groq, OpenRouter or NVIDIA account entitlement.
 Research admission stays HOLD, no production service touched.
 Machine-readable data is in
 \`2026-11-09-ANONYMOUS-HERDR-EXECUTION.json\`.
+
+## Controlled per-route supervisor accepted on Destroyer (16:xx ET)
+
+Source-controlled supervisor has a fixed 3-route allowlist and no
+production payload capability. 13 focused offline unit tests passed,
+covering once/day cutoff, fail-before-network, hash mismatch, torn
+journal, crash-before-result, duplicate prevention, symlink rejection,
+private permissions, disallowed routes and zero-mock attribution.
+Destroyer accepted a real HERDR isolated pane with the offline broker
+and one start/mock_pass receipt pair. In a separately disposable test
+directory it dispatched exactly one live anonymous Kilo
+cohere/north-mini-code:free request and recorded start/canary_pass.
+An immediate duplicate returned nonzero without another request.
+These test-specific journals were removed during cleanup, so they are
+not a persistent cross-fleet rate-limit or independent receipt ledger.
+
+No running service, production route, host security setting, credential,
+existing 9Router timer, free routing watch or GitHub main branch was
+modified. All admission decisions remain HOLD; this is research-only
+on-demand safety scaffolding.

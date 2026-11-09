@@ -630,3 +630,71 @@ Official documentation:
 - https://kilo.ai/docs/getting-started/using-kilo-for-free
 - https://oai.aihorde.net/docs
 - https://www.aihorde.net/
+
+## Same-host, once-per-day free-route supervisor (November 9)
+
+The research-only Python program herdr_free_route_supervisor.py
+consolidates exactly three source-reviewed public-synthetic canaries:
+OVH, Kilo and AI Horde. Default plan mode is READ-ONLY: it neither
+writes files nor calls an API. An explicit --execute with one exact
+--route (ovh, kilo or horde) and a path to the previously validated
+HERDR binary is required to attempt a provider call. Adding --offline
+uses a simulated broker response in the real isolated HERDR terminal,
+sending zero external requests. The script never accepts user prompt
+contents, repository paths, provider URLs, arbitrary model IDs, keys,
+paid fallbacks or background-job settings.
+
+The controller uses a user-private state folder and advisory lock,
+strict symlink/ownership checks, a bounded append-only hash-chained
+JSONL journal and fsync on the start and terminal records. A provider
+attempt is committed to the journal BEFORE dispatch. Each of the
+three routes is capped at one start per UTC day, including failed
+requests; incomplete or corrupt histories block future use rather
+than being repaired, reset or retried. This is one coordinating host's
+local safety budget, not an independently secured fleet-wide ledger.
+
+On Destroyer, a disposable physical test passed the native
+HERDR/AF_UNIX offline route and left a matching start/mock_pass
+journal entry while preventing a second same-day OVH attempt.
+A separate live supervised Kilo/Cohere anonymous exact-free test
+returned canary_pass, provider_requests_sent=1 and
+herdr_attributed=true. A second immediate run with the same journal
+was denied BEFORE a second network request. The journal contained
+exactly one start and one terminal result record.
+
+These physical test journals were private and fsync-verified but were
+deliberately deleted with their disposable test directories. No
+persistent state service or unattended timer was installed. Therefore,
+the local once-per-day check is NOT proof of quota coordination with
+other fleet nodes, 9Router, OpenCode, or gateway users. An owner of
+the same OS account may also replace a local hash chain: this is not
+independent custody, and no provider invoice or billing record was
+observed.
+
+A safe read-only example is:
+
+  python3 -B herdr_free_route_supervisor.py --state /ABSOLUTE/PRIVATE/STATE --plan
+
+A live call requires the explicit --execute flag, exact --route and
+--herdr executable, and an owner-private state parent (mode 0700).
+Do not schedule or promote the program under the existing research
+HOLD. Before recurring or real-task use, establish a persistent,
+independent and shared upstream quota authority, revocable workload
+leases, provider receipt/billing evidence, exact task quality checks
+and data classification/privacy controls. Keep AI Horde on public
+non-sensitive prompts only; volunteer compute is not a privacy
+boundary. The user must approve any state-changing production cutover.
+
+Kilo's official docs confirm the free gateway's anonymous allowance
+of 200 requests per HOUR per IP and state that free Auto models may
+log or use prompts for training; they do not promise that Kilo's
+free routing has independent physical compute or private code handling.
+OVH's official anonymous ceiling is 2 requests per minute per IP
+and model. The supervisor uses a much more conservative local
+one-attempt-per-day policy and still cannot reserve global quotas.
+
+Sources:
+https://kilo.ai/docs/gateway/authentication
+https://kilo.ai/docs/gateway/models-and-providers
+https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities
+https://www.aihorde.net/
