@@ -171,3 +171,40 @@ HERDR agent session attribution and external billing. In particular,
 the OpenCode provider label alone cannot resolve Console vs Zen, and
 a missing provider's auth-file entry is not evidence the whole fleet
 lacks credentials. All operational routing gates remain HOLD.
+
+## Genuine HERDR-managed OpenCode session, network-denied (later Nov 9)
+
+A fixed, opt-in, hash-pinned executable canary on Destroyer demonstrated
+a real named HERDR server session, socket, shell pane, and OpenCode CLI
+1.18.34. HERDR successfully ran \`opencode --version\` inside its managed
+pane. \`herdr agent start freeworker --kind opencode\` exited 0 and the
+live \`herdr agent list\` returned one named \`freeworker\` agent.
+The canary used a private temporary home and rootless Bubblewrap with
+a minimal filesystem, no host HOME or credentials, network unshared,
+CapEff=0, and NoNewPrivs=1. The temporary binaries, process tree and
+state were discarded at test completion. It generated no model output,
+called no provider, and created no production agent.
+This proves genuine HERDR agent process management, not free API
+utilization or account billing eligibility. Those remain HOLD.
+
+## Safe post-canary cleanup and existing account-entry presence
+
+A second Fleet Commander read-only inspection after the approved
+disposable namespace ended showed zero HERDR, Omnigent or OpenCode
+processes on Destroyer and no remaining disposable canary folders.
+The source worktree and the original agent-harness worktree were clean.
+
+Without printing tokens or auth values, the existing local OpenCode
+\`auth.json\` showed an OpenRouter credential entry on Destroyer and
+OpenRouter plus Google entries on Xwing. No OpenCode credential file
+was found on Lenovo. These findings are **presence-only** in one
+application, not account authorization, current free tier, actual
+model pricing at request time, zero provider bills, privacy approval,
+or permission to export the credentials into the isolated guest.
+
+Destroyer therefore has the physically tested HERDR agent-management
+path and a potential account custodian for the *first* separately
+approved OpenRouter \`:free\` canary, but no external broker is authorized.
+The 7 distinct candidate quota groups remain unadmitted. Do not treat
+an OpenCode session, historical free-labelled use or a stored key
+as independently witnessed HERDR API utilization.

@@ -330,3 +330,84 @@ its host sandbox can be independently qualified. Other providers
 (Cohere/Groq/Cloudflare) require account-specific free plan/credit
 verification and credential custody. Do not infer no credentials from
 absence of an entry in *one* OpenCode authentication file.
+
+## Physically managed HERDR → OpenCode agent on Destroyer (2026-11-09)
+
+This advances the earlier \`herdr --version\` and socket-only research.
+A pinned HERDR 0.9.1 binary SHA-256
+\`2a02fed16beb651ef006e1d43f048f652ca4dc58ad053cd2d44450563d5c54b7\`
+and Destroyer OpenCode 1.18.34 SHA-256
+\`9ca0b9953d49997601655e54f846a3efa464f237e47c6f1b04716d0f2e64c4c2\`
+ran in a disposable Bubblewrap namespace.
+
+The guest passed explicit checks for network denial, absent host home,
+zero effective Linux capabilities and NoNewPrivs. It launched a named
+HERDR server session with a correctly sized pseudo-terminal, confirmed
+the socket reported \`status: running\`, discovered one real pane, and
+called \`herdr pane run\` to execute OpenCode \`--version\` in that pane
+(the output reported \`1.18.34\`). It then called:
+
+\`\`\`sh
+herdr --session guarded-free-probe agent start freeworker \
+  --kind opencode --pane <disposable-pane-id> --timeout 5500
+herdr --session guarded-free-probe agent list
+\`\`\`
+
+Both operations exited 0; \`agent list\` reported one agent with the
+name \`freeworker\`. This is a **real process-control and agent-start
+witness**, not a synthetic fake agent. Nothing was prompted, and no
+provider API was accessible from the sandbox.
+
+\`herdr_workspace_socket_probe.sh\` contains this fixed guest-only
+sequence and enforces the physical deny gate **before** launching
+HERDR or OpenCode. \`herdr_workspace_agent_canary.py\` is the optional
+Destroyer-only host wrapper. It requires \`--execute\`, verifies the
+specific executable and probe source hashes, supplies a cleared
+environment and minimal rootless Bubblewrap mounts, runs bounded
+processes, and returns \`herdr_native_agent_managed=true\` only after
+positive real socket/pane/agent receipts.
+
+No permanent installation, service startup, production repo exposure,
+credentials, provider requests, paid failover, merging or network
+changes are part of the physical canary. The wrapper reports
+\`open_code_inference_completed=false\`,
+\`provider_requests_forwarded=0\`,
+\`account_entitlement_verified=false\`,
+\`provider_billing_verified_zero=false\`,
+\`independent_peer_lease_verified=false\`, and
+\`agent_dispatch_authorized=false\`. Those separate gates remain HOLD.
+
+This is now a valid scaffold for a **separately approved** single
+free-provider synthetic canary. Do not interpret native agent
+readiness as permission to enable provider networking or import keys;
+the actual agent's isolated egress broker, identity/lease custody,
+exact account quotas, privacy and provider invoice receipts need
+independent acceptance first.
+
+## Provider connection priority after the physical HERDR agent canary
+
+1. **Destroyer → exact OpenRouter \`:free\` model**: a local OpenCode
+   OpenRouter credential entry exists. First verify current account
+   quota and privacy, source-custodied workload/lease authorization,
+   strict one-request model allowlist, zero-cost provider ledger and
+   a broker that never exposes the key to the agent namespace.
+2. **Xwing → exact OpenRouter \`:free\`, then Google Gemini Free**:
+   both provider entries exist in the inspected OpenCode credential
+   file; historical client session activity was observed for free
+   models, but no HERDR binding, account plan or zero billing proof.
+   Xwing still requires its own sandbox and isolation qualification.
+3. **OpenCode Console**: use its free chat models **inside OpenCode**;
+   a generic external HERDR API client would receive 403. The
+   \`opencode\` client label in historical sessions is not proof of
+   Console-vs-Zen product identity.
+4. **Cohere Direct, Groq Free, Cloudflare Workers AI**: official
+   candidate terms exist but no credentials for these providers were
+   found in the specific inspected OpenCode files. Verify separately
+   with actual provider account owners; other fleet sources may exist.
+5. **OpenCode Zen**: do not conflate product billing, auto-topup or
+   free model quotas with Console.
+
+This research tree does not activate, install, alter production routes,
+use account credentials or silently fall back to paid models. No
+externally callable provider endpoint passed the independent
+credential, quota, custody and egress boundary in this work.
