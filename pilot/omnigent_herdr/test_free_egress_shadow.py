@@ -52,10 +52,10 @@ class ShadowAdmissionTests(unittest.TestCase):
 
     def test_exact_canary_matrix_covers_all_seven_groups_without_calls(self):
         matrix = pending_canary_matrix(REGISTRY)
-        self.assertEqual(matrix["candidate_quota_group_count"], 8)
+        self.assertEqual(matrix["candidate_quota_group_count"], 10)
         self.assertEqual(matrix["model_requests_sent"], 0)
         self.assertFalse(matrix["agent_dispatch_authorized"])
-        self.assertEqual(len({x["quota_pool"] for x in matrix["canaries"]}), 8)
+        self.assertEqual(len({x["quota_pool"] for x in matrix["canaries"]}), 10)
         self.assertTrue(all(x["decision"] == "HOLD" for x in matrix["canaries"]))
         self.assertEqual(len([x for x in matrix["canaries"]
                               if x["product"] == "openrouter"]), 1)

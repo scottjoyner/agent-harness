@@ -20,11 +20,13 @@ class FreeAPIReadinessTests(unittest.TestCase):
         self.assertFalse(out["agent_dispatch_authorized"])
         self.assertFalse(out["independent_inference_verified"])
         self.assertEqual(out["provider_requests_sent"], 0)
-        self.assertEqual(out["public_free_candidate_quota_group_count"], 7)
+        self.assertEqual(out["public_free_candidate_quota_group_count"], 9)
         self.assertEqual(len(out["published_zero_text_rate_groups"]), 5)
         self.assertEqual(out["free_account_plan_groups"], ["groq-free-plan"])
         self.assertEqual(out["daily_free_allowance_groups"], ["cloudflare-workers-ai-neurons"])
         self.assertEqual(out["development_trial_endpoint_groups"], ["nvidia-build-trial"])
+        self.assertEqual(out["anonymous_public_test_groups"], ["ovh-anonymous-2rpm"])
+        self.assertEqual(out["community_volunteer_groups"], ["aihorde-community-volunteer"])
         self.assertNotIn("nvidia-build-trial", out["public_free_candidate_quota_groups"])
         self.assertEqual(out["account_entitlement_proven_free_groups"], [])
         self.assertEqual(out["independently_confirmed_herdr_active_groups"], [])
@@ -70,6 +72,17 @@ class FreeAPIReadinessTests(unittest.TestCase):
         cf["public_free_text"] = True
         with self.assertRaises(ValueError):
             validate_registry(damaged)
+
+    def test_anonymous_and_volunteer_are_not_zero_token_price(self):
+        rows = validate_registry(REGISTRY)
+        ovh = next(r for r in rows if r["product"] == "ovh-anonymous")
+        horde = next(r for r in rows if r["product"] == "aihorde-community")
+        self.assertEqual(ovh["free_mechanism"], "anonymous_public_access")
+        self.assertEqual(horde["free_mechanism"], "community_volunteer_free")
+        self.assertFalse(ovh["public_free_text"])
+        self.assertFalse(horde["public_free_text"])
+        self.assertEqual(ovh["model_id"], "Mistral-Small-3.2-24B-Instruct-2506")
+        self.assertEqual(horde["model_id"], "koboldcpp/Llama-3.2-1B-Instruct")
 
     def test_nvidia_trial_is_not_permanent_zero_price(self):
         row = next(x for x in validate_registry(REGISTRY) if x["product"] == "nvidia-build")

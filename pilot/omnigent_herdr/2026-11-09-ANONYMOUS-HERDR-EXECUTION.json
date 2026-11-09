@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "date": "2026-11-09",
+  "scope": "RESEARCH_ONLY_ONE_SHOT_SYNTHETIC",
+  "host": "destroyer",
+  "herdr_binary_sha256": "2a02fed16beb651ef006e1d43f048f652ca4dc58ad053cd2d44450563d5c54b7",
+  "source_custody": "local isolated git research worktree, not independent signed witness",
+  "guest_network_unshared": true,
+  "guest_host_home_unavailable": true,
+  "guest_credentials_available": false,
+  "provider_billing_independently_attested": false,
+  "production_dispatch_authorized": false,
+  "persistent_worker_installed": false,
+  "successful_model_responses": [
+    {
+      "route": "ovh-anonymous",
+      "model_id": "Mistral-Small-3.2-24B-Instruct-2506",
+      "provider_http_status": 200,
+      "nonempty_generated_text": true,
+      "herdr_broker_receipt_match": true,
+      "fixed_public_synthetic_prompt": true,
+      "requests_in_successful_canary": 1,
+      "credential_used": false,
+      "model_answer_exact_correctness_evaluated": false,
+      "independent_provider_invoice_attested": false
+    },
+    {
+      "route": "kilo-gateway-anonymous",
+      "model_id": "cohere/north-mini-code:free",
+      "provider_http_status": 200,
+      "nonempty_generated_text": true,
+      "herdr_broker_receipt_match": true,
+      "fixed_public_synthetic_prompt": true,
+      "requests_in_successful_canary": 1,
+      "credential_used": false,
+      "upstream_compute_quota_distinct_from_cohere_not_proven": true,
+      "model_answer_exact_correctness_evaluated": false,
+      "independent_provider_invoice_attested": false
+    },
+    {
+      "route": "aihorde-community",
+      "model_id": "koboldcpp/Llama-3.2-1B-Instruct",
+      "provider_http_status": 200,
+      "nonempty_generated_text": true,
+      "herdr_broker_receipt_match": true,
+      "fixed_public_synthetic_prompt": true,
+      "requests_in_successful_canary": 1,
+      "credential_used": false,
+      "volunteer_operator_may_view_prompt": true,
+      "model_answer_exact_correctness_evaluated": false,
+      "independent_provider_invoice_attested": false
+    }
+  ],
+  "not_counted_as_successful_inference": [
+    {
+      "route": "ovh-anonymous",
+      "model_id": "gpt-oss-20b",
+      "result": "TimeoutError",
+      "provider_http_status": null
+    },
+    {
+      "route": "kilo-gateway-anonymous",
+      "model_id": "kilo-auto/free",
+      "result": "HTTP_200_NO_USABLE_TEXT",
+      "provider_http_status": 200
+    }
+  ],
+  "actual_herdr_external_responses_count": 3,
+  "successful_herdr_provider_route_count": 3,
+  "continuous_multi_provider_use_verified": false,
+  "independent_owner_and_revocable_lease_verified": false,
+  "default_release_decision": "HOLD"
+}

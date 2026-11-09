@@ -580,3 +580,53 @@ leases, durable audited receipts, privacy review and per-model caps.
 Official docs:
 - https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities
 - https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-getting-started
+
+## Three successful anonymous HERDR execution routes (Nov 9 research)
+
+The source-controlled, machine-readable
+\`2026-11-09-ANONYMOUS-HERDR-EXECUTION.json\` summarizes real
+disposable Destroyer physical canaries. This file is locally authored
+from the observed tool outputs, **not** an independently signed vendor
+receipt, immutable provider charge ledger, production deploy record,
+or assertion that all eight prior account-based endpoints are active.
+
+| HERDR-controlled route | Exact model | Live result | Private prompts? |
+| --- | --- | --- | --- |
+| OVHcloud anonymous | \`Mistral-Small-3.2-24B-Instruct-2506\` | HTTP 200, nonempty text, local return hash match | No until independently approved |
+| Kilo Gateway anonymous | \`cohere/north-mini-code:free\` | HTTP 200, nonempty text, local return hash match | **No**: free upstream may log/train |
+| AI Horde volunteer | \`koboldcpp/Llama-3.2-1B-Instruct\` | HTTP 200, nonempty text, local return hash match | **Never** without volunteer-processing approval |
+
+Every successful call used a short fixed synthetic prompt, one
+bounded request, a temporary HERDR workspace and fixed-model guest
+client, no provider credential, and a Unix broker outside the
+network-isolated guest. The host-only broker had no arbitrary URL,
+model, tool-call or private prompt forwarding. The executor
+returned a matching compact receipt; the provider returned
+nonempty model text. **Exact answer correctness was not evaluated.**
+No existing HOST service, AppArmor policy, installed tool, GitHub
+branch, six-hour watch or production endpoint was changed.
+
+Two other attempts were expressly **not** success claims:
+- OVH \`gpt-oss-20b\`: timeout, no model response.
+- Kilo \`kilo-auto/free\`: HTTP 200 but no usable final text.
+
+Kilo is a separately usable zero-price *gateway*, not a new
+independent physical upstream allocation. Its successful
+\`cohere/north-mini-code:free\` is not Cohere Direct entitlement.
+AI Horde is volunteer-compute independent of OpenRouter/Kilo, but
+the public synthetic only restriction is essential. It is not an
+acceptable worker for private source code or tool-requiring tasks.
+
+All 3 are now **research one-shot PASS**, but production admission
+and ongoing HERDR utilization stay HOLD: no independent billing
+ledger, signed per-workload acceptance/ownership, fleet-wide
+quota reservation, deployment, always-on agent, privacy/data
+classification gate, exact task-quality benchmark or revocation
+proof. Do not configure auto retries or use a paid fallback.
+
+Official documentation:
+- https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities
+- https://kilo.ai/docs/gateway/models-and-providers
+- https://kilo.ai/docs/getting-started/using-kilo-for-free
+- https://oai.aihorde.net/docs
+- https://www.aihorde.net/

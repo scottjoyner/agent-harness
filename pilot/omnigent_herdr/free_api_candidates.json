@@ -16,7 +16,10 @@
     "A zero text-token rate does not establish zero bill for other modalities, extras, tool calls, or account auto-topups.",
     "NVIDIA Build free development endpoints are trial/prototype capacity, not documented indefinite $0/token production capacity; never admit absent independent account and usage approval.",
     "Models added inside OpenCode Console share the one OpenCode Console billing/quota product; do not treat model count as new independent provider quotas.",
-    "Mistral Labs models may be free of charge, but Mistral Free account mode does not grant API access; do not auto provision or call them."
+    "Mistral Labs models may be free of charge, but Mistral Free account mode does not grant API access; do not auto provision or call them.",
+    "OVH anonymous API access must be treated as a tightly capped public-synthetic-only research route, not paid-account or production admission.",
+    "AI Horde uses volunteer operators with potential prompt visibility; prohibit confidential work and tool-dependent agent tasks.",
+    "Kilo free model aliases are a gateway route; a successful Kilo synthetic call is not a new physical upstream quota or direct Cohere account entitlement."
   ],
   "candidates": [
     {
@@ -181,6 +184,36 @@
       "privacy": "zero_retention_documented",
       "risk": "Promotional Free on OpenCode with published 100 requests/day; hosted in China and subject to residency/privacy approval.",
       "free_mechanism": "model_zero_text_price"
+    },
+    {
+      "product": "ovh-anonymous",
+      "model_id": "Mistral-Small-3.2-24B-Instruct-2506",
+      "kind": "direct",
+      "client": "restricted_api_broker",
+      "public_free_text": false,
+      "quota_pool": "ovh-anonymous-2rpm",
+      "primary_urls": [
+        "https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities"
+      ],
+      "privacy": "ovh_docs_no_user_data_storage_claim_requires_independent_review",
+      "risk": "Anonymous public synthetic tasks only in guarded research; 2 requests/minute per IP/model. Anonymous access without an account is not independently signed $0 billing proof.",
+      "free_mechanism": "anonymous_public_access",
+      "free_allowance": "Documented anonymous access up to 2 requests/minute per IP per model, no bearer key required"
+    },
+    {
+      "product": "aihorde-community",
+      "model_id": "koboldcpp/Llama-3.2-1B-Instruct",
+      "kind": "direct",
+      "client": "restricted_api_broker",
+      "public_free_text": false,
+      "quota_pool": "aihorde-community-volunteer",
+      "primary_urls": [
+        "https://oai.aihorde.net/docs"
+      ],
+      "privacy": "public_or_volunteer_visible_only",
+      "risk": "Volunteer community workers may inspect prompts; NEVER send code, user data, credentials or sensitive tasks. Anonymous queue may be slow and no tool-call guarantees.",
+      "free_mechanism": "community_volunteer_free",
+      "free_allowance": "AI Horde documents free anonymous volunteer-powered text generation with low priority/kudos-based access"
     },
     {
       "product": "nvidia-build",

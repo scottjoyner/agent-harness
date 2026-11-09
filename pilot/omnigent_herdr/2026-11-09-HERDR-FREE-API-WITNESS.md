@@ -277,3 +277,32 @@ repository state changes and no persistent HERDR worker. The
 provider invoice and independent identity/lease custody gates
 remain unverified. The local return hash is not a signed
 third-party receipt. Production routing remains HOLD.
+
+## Three external provider-model turn PASS results — late November 9
+
+The physical HERDR->AF_UNIX one-shot broker boundary was reused for
+two additional distinct anonymous services, with the same
+hash-verified HERDR 0.9.1 binary and network-unshared guest:
+
+- **Kilo**: anonymous \`kilo-auto/free\` returned HTTP 200 with no
+  usable content, not counted. After checking the first-party
+  public gateway catalog, pinned exact
+  \`cohere/north-mini-code:free\` returned HTTP 200 with
+  nonempty text, matching HERDR/broker receipt and no credentials.
+- **AI Horde**: an anonymous public-model GET found the exact
+  volunteer model \`koboldcpp/Llama-3.2-1B-Instruct\`.
+  The fixed public synthetic HERDR task returned HTTP 200,
+  nonempty model text and matching local broker receipt.
+  Its worker is volunteer-operated; no private data was used.
+- **OVH**: the earlier pinned Mistral Small 3.2 synthetic canary
+  returned HTTP 200, nonempty text and matching local receipt.
+
+This creates **three confirmed one-off HERDR-attributed external
+inference responses** from OVH, Kilo's free gateway and AI Horde.
+It does not validate output correctness, show persistent ongoing
+dispatch, create provider invoice evidence, or establish a direct
+Cohere, Google, Groq, OpenRouter or NVIDIA account entitlement.
+
+Research admission stays HOLD, no production service touched.
+Machine-readable data is in
+\`2026-11-09-ANONYMOUS-HERDR-EXECUTION.json\`.
