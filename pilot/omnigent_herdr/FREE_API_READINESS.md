@@ -698,3 +698,47 @@ https://kilo.ai/docs/gateway/authentication
 https://kilo.ai/docs/gateway/models-and-providers
 https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities
 https://www.aihorde.net/
+
+## Persistent private research quota ledger — November 9, 16:xx ET
+
+The earlier three successful HERDR research observations were imported
+to a durable local research quota journal on Destroyer at
+~/.local/state/herdr-free-research/daily/receipts.jsonl.
+Both directories use mode 0700 and the journal uses 0600.
+
+The imported historical entries have kind prior_observation and
+outcome historical_local_witness. They do NOT purport to be start-
+before-network receipts, independent custody, or authenticated vendor
+billing receipts. Source evidence is the local
+2026-11-09-ANONYMOUS-HERDR-EXECUTION.json research artifact, validated
+against exact OVH, Kilo, and AI Horde model identities and prior
+one-shot outcomes. All three routes are denied for another
+November 9 UTC test. A second import was refused. The physically
+executed live Kilo duplicate probe was denied before any model
+request; an unknown route was similarly denied.
+
+To prevent starting a new daily quota by changing directories,
+the live CLI now requires the pinned persistent research state on
+Destroyer. Offline mocks and explicitly injected unit-test runners
+can continue to use disposable state. These changes do not enforce
+quotas at the provider or across nodes and services.
+
+The existing three provider canaries also now compute a strict
+exact_answer_passed result for the fixed public task asking for
+ORBIT. The supervisor only accepts a live canary if this result is
+true in addition to a matching HERDR broker receipt, HTTP 200,
+a nonempty response, and one sent request. An incorrect response
+consumes its single daily attempt and remains HOLD without retry.
+
+The earlier three verified live model turns checked nonempty model
+text and local matched receipts, but NOT exact-answer correctness.
+Those historical turns therefore remain quality UNVERIFIED and are
+not retroactively promoted to quality passes. No new live calls
+were made to test the revised quality gate on November 9.
+
+The state journal is not a shared quota ledger, independent signed
+observer, or production approval. A same-UID actor can replace
+local state and other fleet agents may consume the upstream quota.
+Keep unattended dispatch, confidential prompts and paid fallbacks
+disabled until independent custody, global reservations, account
+entitlements, privacy and billing are approved.

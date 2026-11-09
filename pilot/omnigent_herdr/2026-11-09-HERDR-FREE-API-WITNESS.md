@@ -326,3 +326,20 @@ No running service, production route, host security setting, credential,
 existing 9Router timer, free routing watch or GitHub main branch was
 modified. All admission decisions remain HOLD; this is research-only
 on-demand safety scaffolding.
+
+## Persistent daily research state and stricter answer-quality gate
+
+Private Destroyer research state was initialized with three prior
+observations sourced from the previously written November 9
+machine-readable HERDR canary evidence. These are explicitly
+historical records, not invented pre-dispatch receipts. A second
+historical import failed closed. The persistent read-only plan found
+zero available routes for another November 9 synthetic call, and a
+real-mode repeat attempt was rejected before any API request.
+
+All three anonymous provider canaries now evaluate a strict answer
+to the fixed ORBIT test. The supervisor refuses nonempty but wrong
+answers, consumes their attempt, and does not retry. Previous live
+one-shot observations did not measure this quality criterion.
+No production config, host security setting, account credential,
+model pricing or scheduled service was changed.

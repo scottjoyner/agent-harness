@@ -25,6 +25,7 @@ def good_runner(route, binary, *, offline):
             "herdr_attributed": True,
             "provider_http_status": 200,
             "model_response_received": True,
+            "exact_answer_passed": True,
             "provider_requests_sent": 1,
         })
     else:
@@ -45,6 +46,52 @@ class SafeControllerTests(unittest.TestCase):
         self.binary = pathlib.Path(self.tmp.name) / "herdr"
         self.binary.write_text("unused-fake-by-mock-runner")
         self.day = "2026-11-09"
+
+    def test_import_previous_live_canaries_blocks_today_without_fabricated_start(self):
+        witness=json.loads((pathlib.Path(__file__).parent /
+            "2026-11-09-ANONYMOUS-HERDR-EXECUTION.json").read_text())
+        imported=sup.import_prior_witness(self.state,witness,day=self.day)
+        self.assertEqual(imported["historical_observations_consumed"],3)
+        self.assertFalse(imported["historical_pre_dispatch_journal_verified"])
+        rows=sup.read_journal(self.state/"receipts.jsonl")
+        self.assertEqual(len(rows),3)
+        self.assertEqual({r["kind"] for r in rows},{"prior_observation"})
+        today=sup.plan(rows,day=self.day)
+        self.assertFalse(any(r["eligible_for_single_synthetic"] for r in today["route_states"].values()))
+        tomorrow=sup.plan(rows,day="2026-11-10")
+        self.assertTrue(all(r["eligible_for_single_synthetic"] for r in tomorrow["route_states"].values()))
+        with self.assertRaises(sup.Hold):
+            sup.execute(self.state,self.binary,"kilo",offline=True,runner=good_runner,today=self.day)
+        with self.assertRaisesRegex(sup.Hold,"fresh journal"):
+            sup.import_prior_witness(self.state,witness,day=self.day)
+
+    def test_import_wrong_model_status_and_billing_fails_closed(self):
+        witness=json.loads((pathlib.Path(__file__).parent /
+            "2026-11-09-ANONYMOUS-HERDR-EXECUTION.json").read_text())
+        import copy
+        for f in (
+                lambda w:w.update({"date":"2026-11-08"}),
+                lambda w:w["successful_model_responses"][0].update({"model_id":"wrong"}),
+                lambda w:w["successful_model_responses"][1].update({"credential_used":True}),
+                lambda w:w.update({"provider_billing_independently_attested":True}),
+                lambda w:w["successful_model_responses"][2].update({"provider_http_status":429}),
+                lambda w:w["successful_model_responses"][2].update({"requests_in_successful_canary":2}),
+                lambda w:w["successful_model_responses"].append(w["successful_model_responses"][0]),
+                ):
+            bad=copy.deepcopy(witness)
+            f(bad)
+            with self.subTest(bad=repr(bad)[:70]),self.assertRaises(sup.Hold):
+                sup.import_prior_witness(self.state,bad,day=self.day)
+        self.assertFalse((self.state/"receipts.jsonl").exists())
+
+    def test_historical_observation_cannot_be_upgraded_to_real_receipt(self):
+        journal=self.state/"receipts.jsonl"
+        sup.append_event(journal,{"schema":1,"route":"ovh","kind":"prior_observation",
+                                  "utc_day":self.day,"outcome":"historical_local_witness"})
+        rows=sup.read_journal(journal)
+        self.assertEqual(rows[0]["kind"],"prior_observation")
+        self.assertFalse(sup.plan(rows,day=self.day)["route_states"]["ovh"]["eligible_for_single_synthetic"])
+        self.assertTrue(sup.plan(rows,day="2026-11-10")["route_states"]["ovh"]["eligible_for_single_synthetic"])
 
     def test_default_plan_is_read_only(self):
         status = sup.plan([], day=self.day)
@@ -107,6 +154,18 @@ class SafeControllerTests(unittest.TestCase):
             sup.execute(self.state,self.binary,"ovh",offline=True,
                         runner=good_runner,today=self.day)
 
+    def test_nonempty_wrong_answer_is_not_accepted_as_free_success(self):
+        def bad_answer(route, binary, *, offline):
+            r=good_runner(route,binary,offline=offline)
+            r["exact_answer_passed"]=False
+            return r
+        out=sup.execute(self.state,self.binary,"kilo",runner=bad_answer,today=self.day)
+        self.assertEqual(out["synthetic_result"],"held_or_failed")
+        self.assertFalse(out["herdr_attributed"])
+        self.assertEqual(out["provider_requests_sent"],1)
+        self.assertFalse(sup.plan(sup.read_journal(self.state/"receipts.jsonl"),day=self.day)
+                         ["route_states"]["kilo"]["eligible_for_single_synthetic"])
+
     def test_false_success_refused_and_not_retried(self):
         bad=lambda *a,**k: {"herdr_broker_roundtrip_verified":True,
                             "broker_messages_accepted":1,
@@ -145,6 +204,10 @@ class SafeControllerTests(unittest.TestCase):
         with self.assertRaises(sup.Hold):
             sup.execute(self.state,self.binary,"ovh",offline=True,
                         runner=good_runner,today=self.day)
+
+    def test_live_cli_is_restricted_to_real_destroyer_persistent_state(self):
+        with self.assertRaisesRegex(sup.Hold,"pinned persistent"):
+            sup.execute(self.state,self.binary,"kilo",offline=False,runner=None,today=self.day)
 
     def test_nonallowlisted_route_rejected(self):
         with self.assertRaises(sup.Hold):

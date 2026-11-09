@@ -54,6 +54,7 @@ class CanaryPolicyTests(unittest.TestCase):
         self.assertEqual(body["max_tokens"],64)
         self.assertEqual(body["messages"],[{"role":"user","content":"Reply with one word: ORBIT"}])
         self.assertTrue(result["text_present"])
+        self.assertTrue(result["exact_answer_passed"])
         self.assertTrue(result["model_returned_exact"])
         self.assertEqual(result["http_status"],200)
 

@@ -15,15 +15,27 @@ import hashlib
 import json
 import os
 import pathlib
+import socket
 import stat
 from collections import Counter
 from typing import Callable
 
 ROUTES = ("ovh", "kilo", "horde")
+PRIOR_WITNESS_MODEL_BY_ROUTE = {
+    "ovh": "Mistral-Small-3.2-24B-Instruct-2506",
+    "kilo": "cohere/north-mini-code:free",
+    "horde": "koboldcpp/Llama-3.2-1B-Instruct",
+}
+PRIOR_WITNESS_ROUTE_IDS = {
+    "ovh": "ovh-anonymous",
+    "kilo": "kilo-gateway-anonymous",
+    "horde": "aihorde-community",
+}
 DEFAULT_COOLDOWN_DAYS = 1
 ZERO = "0" * 64
 MAX_JOURNAL = 256 * 1024
 SCHEMA = 1
+LIVE_STATE_RELATIVE = pathlib.Path(".local/state/herdr-free-research/daily")
 
 
 class Hold(ValueError):
@@ -96,10 +108,11 @@ def read_journal(path: pathlib.Path) -> list[dict]:
                     {"schema", "route", "kind", "utc_day", "outcome"}
                     or type(event["schema"]) is not int or event["schema"] != SCHEMA
                     or event["route"] not in ROUTES
-                    or event["kind"] not in ("start", "result")
+                    or event["kind"] not in ("start", "result", "prior_observation")
                     or not isinstance(event["outcome"], str)
                     or len(event["outcome"]) > 48
                     or event["kind"] == "start" and event["outcome"] != "pending"
+                    or event["kind"] == "prior_observation" and event["outcome"] != "historical_local_witness"
                     or not isinstance(event["utc_day"], str)
                     or len(event["utc_day"]) != 10):
                 raise Hold("Invalid receipt schema")
@@ -119,7 +132,7 @@ def read_journal(path: pathlib.Path) -> list[dict]:
         k = (row["route"], row["utc_day"])
         if row["kind"] == "start":
             starts[k] += 1
-        else:
+        elif row["kind"] == "result":
             finishes[k] += 1
             if finishes[k] > starts[k]:
                 raise Hold("Orphan result")
@@ -164,11 +177,14 @@ def append_event(path: pathlib.Path, event: dict) -> None:
 
 def plan(rows: list[dict], *, day: str) -> dict:
     starts = Counter(r["route"] for r in rows
-                     if r["kind"] == "start" and r["utc_day"] == day)
+                     if r["kind"] in ("start", "prior_observation")
+                     and r["utc_day"] == day)
     # Check unresolved starts across ALL days, not just today.
     opened = Counter()
     for row in rows:
         k = (row["route"], row["utc_day"])
+        if row["kind"] == "prior_observation":
+            continue
         opened[k] += 1 if row["kind"] == "start" else -1
         if opened[k] < 0:
             raise Hold("Unexpected result ordering")
@@ -195,6 +211,78 @@ def plan(rows: list[dict], *, day: str) -> dict:
     }
 
 
+def import_prior_witness(state: pathlib.Path, witness: dict, *,
+                         day: str | None = None) -> dict:
+    """One-time consume local daily quotas from historical source research.
+
+    This cannot prove independent invoices or signed custody. Historical
+    observations are NOT fabricated start-before-network journal events.
+    """
+    if not state.is_absolute():
+        raise Hold("Absolute state dir required")
+    if not isinstance(witness, dict):
+        raise Hold("Missing historical witness")
+    expected_day = day or utc_now().date().isoformat()
+    if (witness.get("schema") != 1 or witness.get("date") != expected_day
+            or witness.get("scope") != "RESEARCH_ONLY_ONE_SHOT_SYNTHETIC"
+            or witness.get("host") != "destroyer"
+            or witness.get("provider_billing_independently_attested") is not False
+            or witness.get("production_dispatch_authorized") is not False
+            or witness.get("successful_herdr_provider_route_count") != 3
+            or witness.get("continuous_multi_provider_use_verified") is not False):
+        raise Hold("Prior witness identity or date is not accepted")
+    entries = witness.get("successful_model_responses")
+    if not isinstance(entries, list) or len(entries) != 3:
+        raise Hold("Prior witness must contain exactly three distinct passes")
+    aliases = {v: k for k, v in PRIOR_WITNESS_ROUTE_IDS.items()}
+    observed_routes = []
+    for row in entries:
+        if not isinstance(row, dict):
+            raise Hold("Malformed historical evidence")
+        route = aliases.get(row.get("route"))
+        if (route is None or route in observed_routes
+                or row.get("model_id") != PRIOR_WITNESS_MODEL_BY_ROUTE[route]
+                or row.get("provider_http_status") != 200
+                or row.get("nonempty_generated_text") is not True
+                or row.get("herdr_broker_receipt_match") is not True
+                or row.get("fixed_public_synthetic_prompt") is not True
+                or row.get("requests_in_successful_canary") != 1
+                or row.get("credential_used") is not False
+                or row.get("independent_provider_invoice_attested") is not False):
+            raise Hold("Prior witness cannot be treated as a route attempt")
+        observed_routes.append(route)
+    if set(observed_routes) != set(ROUTES):
+        raise Hold("Prior witness route coverage does not match")
+    valid_private_dir(state, create=True)
+    lock = state / ".lock"
+    if lock.is_symlink():
+        raise Hold("Unsafe lock")
+    fd = os.open(lock, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_uid != os.getuid() or st.st_mode & 0o077:
+            raise Hold("Unsafe lockfile")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise Hold("Concurrent route management") from exc
+        path = state / "receipts.jsonl"
+        if read_journal(path):
+            raise Hold("Historical import allowed only on a fresh journal")
+        for route in ROUTES:
+            append_event(path, {
+                "schema": SCHEMA, "route": route,
+                "kind": "prior_observation", "utc_day": expected_day,
+                "outcome": "historical_local_witness",
+            })
+    finally:
+        os.close(fd)
+    return {"historical_observations_consumed": len(ROUTES), "day": expected_day,
+            "independent_provider_billing_verified": False,
+            "historical_pre_dispatch_journal_verified": False,
+            "background_dispatch_enabled": False, "decision": "HOLD"}
+
+
 def canary_runner(route: str, binary: pathlib.Path, *, offline: bool) -> dict:
     # These imports are pinned source-controlled canary modules, not plug-ins.
     from herdr_ovh_anonymous_canary import run as ovh
@@ -211,6 +299,16 @@ def execute(state: pathlib.Path, binary: pathlib.Path, route: str, *,
         raise Hold("Unrecognized route")
     if not state.is_absolute():
         raise Hold("Absolute state dir required")
+    if not offline and runner is None:
+        # Physical provider calls require the known persistent single-host
+        # quota journal. Separate temporary files may be used for offline
+        # physical tests and test-only injected mocked runners, never the
+        # real no-credential network transport.
+        expected_state = pathlib.Path.home() / LIVE_STATE_RELATIVE
+        if socket.gethostname() != "destroyer" or state != expected_state:
+            raise Hold("Live provider canaries require Destroyer's pinned persistent research journal")
+        if not state.is_dir():
+            raise Hold("Live research quota journal has not been explicitly initialized")
     valid_private_dir(state, create=True)
     # A cooperating local lock prevents overlapping read/admit/write.
     lock_path = state / ".lock"
@@ -248,6 +346,7 @@ def execute(state: pathlib.Path, binary: pathlib.Path, route: str, *,
                           result.get("herdr_attributed") is True
                           and result.get("provider_http_status") == 200
                           and result.get("model_response_received") is True
+                          and result.get("exact_answer_passed") is True
                           and result.get("provider_requests_sent") == 1)))
             outcome = "mock_pass" if passed and offline else "canary_pass" if passed else "held_or_failed"
         except BaseException:
@@ -275,7 +374,19 @@ def main() -> int:
                         help="Use mocked broker responses with zero provider traffic")
     parser.add_argument("--herdr", type=pathlib.Path)
     parser.add_argument("--route", choices=ROUTES)
+    parser.add_argument("--import-prior-witness", type=pathlib.Path,
+                        help="Explicitly initialize a fresh journal with historical route observations only")
     args = parser.parse_args()
+    if args.import_prior_witness:
+        if args.execute or args.offline or args.route or args.herdr:
+            raise SystemExit("HOLD: historical import cannot dispatch")
+        src = args.import_prior_witness
+        if not src.is_file() or src.is_symlink() or src.stat().st_size > 20_000:
+            raise SystemExit("HOLD: missing, unsafe or oversized historical evidence")
+        evidence = json.loads(src.read_text(encoding="utf-8"),
+                              object_pairs_hook=unique_pairs, parse_constant=bad_constant)
+        print(json.dumps(import_prior_witness(args.state, evidence), indent=2, sort_keys=True))
+        return 0
     if args.execute:
         if not args.route or not args.herdr:
             raise SystemExit("HOLD: exact route and HERDR binary required")
