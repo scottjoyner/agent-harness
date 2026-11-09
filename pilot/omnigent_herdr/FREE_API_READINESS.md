@@ -112,3 +112,60 @@ Seven quota groups have a documented candidate Free text rate,
 but **zero** currently have independent HERDR-account Free admission and
 independently verifiable HERDR provider usage. Gateway aliases are
 excluded and no observed local route event can promote that count.
+
+## Free mechanisms are different; stop accidental charging
+
+Official primary-rate reviews dated 2026-11-09 distinguish three mechanisms:
+
+| Mechanism | HERDR candidate | Safety boundary |
+| --- | --- | --- |
+| Exact $0 text rate (model-scoped) | Cohere North Mini Code, Gemini Flash Lite Free Tier, exact OpenRouter \`:free\`, OpenCode Console and Zen free-rate models | Verify current product-specific model rate, account eligibility, per-account quotas, training/retention, extras, and any auto reload |
+| Free **account plan** | Groq \`openai/gpt-oss-120b\` | On Free Plan only; paid Developer plan bills tokens. Account plan unknown until independently checked |
+| Free **daily allowance** | Cloudflare Workers AI \`@cf/zai-org/glm-4.7-flash\` | The model has positive unit token prices, but Workers Free includes 10,000 Neurons/day. On Free, exceeding quota fails; Workers Paid may bill above allocation |
+| No separate quota | 9router, OmniRoute, Kilo aliases | These are gateways or route aliases, not new upstream account capacity |
+| Unverified | Direct xAI | Not admitted absent independent current Free inference proof |
+
+For planned guarded placement, use OpenCode as a **client-restricted**
+worker for Console Free; handle Groq, Cohere, Gemini, Cloudflare,
+OpenRouter and Zen as distinct quota/billing/privacy products with exact
+identity checks. Nothing in this project proxies, configures or dispatches
+these workers. In particular, do not put Console Free into another
+agent's generic API base URL (official docs state it returns HTTP 403).
+
+Official primary sources reviewed:
+- https://docs.cohere.com/docs/north-mini-code-1.0
+- https://docs.cohere.com/v1/docs/rate-limits
+- https://console.groq.com/docs/rate-limits
+- https://console.groq.com/docs/billing-faqs
+- https://ai.google.dev/gemini-api/docs/pricing
+- https://developers.cloudflare.com/workers-ai/platform/pricing/
+- https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/
+- https://openrouter.ai/collections/free-models/
+- https://opencode.ai/docs/console/harnesses/
+- https://opencode.ai/docs/console/models/
+- https://dev.opencode.ai/docs/zen/
+- https://docs.x.ai/developers/faq/billing
+
+The registry's \`published_zero_text_rate_groups\` includes only
+model-scoped $0 text rate evidence. It excludes Groq's free-plan
+restriction and Cloudflare's daily-neuron credit allowance; the broader
+\`public_free_candidate_quota_groups\` includes all three mechanisms.
+Neither implies account entitlement or a successful HERDR execution.
+
+## Next controlled, non-billable qualifications
+
+1. Lenovo: private-bin PATH bootstrap PASS, dispatch HOLD. Check the
+   previously reviewed narrowly scoped vendor AppArmor profile with
+   administrator oversight; do not disable the global namespace rule.
+2. Destroyer: strict network-denied Bubblewrap PASS but cannot invoke
+   cloud APIs. An independently reviewed egress broker and provider
+   credential custody remain absent.
+3. Before a single model turn: separately verify each account's free
+   tier and spending controls **without** authenticated provider
+   inference or exposing secrets. Prove reviewer independence, per
+   upstream quota group, and a trusted output/billing witness.
+4. A real external request is a separate explicitly approved canary.
+   Keep one request at a time and within approved OpenCode concurrency.
+   Do not rotate among every available model for synthetic “utilization.”
+5. Only source-custodied external usage receipts and provider-side $0
+   billing witnesses justify reporting a pool as “HERDR verified active.”

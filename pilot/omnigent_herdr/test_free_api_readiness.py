@@ -20,7 +20,10 @@ class FreeAPIReadinessTests(unittest.TestCase):
         self.assertFalse(out["agent_dispatch_authorized"])
         self.assertFalse(out["independent_inference_verified"])
         self.assertEqual(out["provider_requests_sent"], 0)
-        self.assertEqual(out["documented_public_free_rate_quota_group_count"], 7)
+        self.assertEqual(out["public_free_candidate_quota_group_count"], 7)
+        self.assertEqual(len(out["published_zero_text_rate_groups"]), 5)
+        self.assertEqual(out["free_account_plan_groups"], ["groq-free-plan"])
+        self.assertEqual(out["daily_free_allowance_groups"], ["cloudflare-workers-ai-neurons"])
         self.assertEqual(out["account_entitlement_proven_free_groups"], [])
         self.assertEqual(out["independently_confirmed_herdr_active_groups"], [])
         self.assertEqual(out["unverified_products"], ["xai-direct"])
@@ -49,6 +52,27 @@ class FreeAPIReadinessTests(unittest.TestCase):
         damaged["candidates"][0]["primary_urls"] = ["https://wrong.example.com/free"]
         with self.assertRaises(ValueError):
             validate_registry(damaged)
+
+    def test_cloudflare_daily_allowance_is_not_zero_price(self):
+        rows = validate_registry(REGISTRY)
+        cf = next(x for x in rows if x["product"] == "cloudflare-workers-ai")
+        self.assertEqual(cf["free_mechanism"], "daily_free_allowance")
+        self.assertFalse(cf["public_free_text"])
+        self.assertTrue(cf["free_allowance"])
+        out = report(REGISTRY)
+        self.assertNotIn(cf["quota_pool"], out["published_zero_text_rate_groups"])
+
+    def test_false_zero_price_mechanism_rejected(self):
+        damaged = copy.deepcopy(REGISTRY)
+        cf = next(x for x in damaged["candidates"] if x["product"] == "cloudflare-workers-ai")
+        cf["public_free_text"] = True
+        with self.assertRaises(ValueError):
+            validate_registry(damaged)
+
+    def test_groq_free_plan_is_not_published_zero_model_price(self):
+        row = next(x for x in validate_registry(REGISTRY) if x["product"] == "groq-direct")
+        self.assertEqual(row["free_mechanism"], "account_free_plan")
+        self.assertFalse(row["public_free_text"])
 
     def test_invalid_paid_fallback_rejected(self):
         damaged = copy.deepcopy(REGISTRY)

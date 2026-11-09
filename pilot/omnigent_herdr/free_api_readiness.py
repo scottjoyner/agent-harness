@@ -10,6 +10,10 @@ from urllib.parse import urlparse
 
 KINDS = frozenset({"direct", "client_restricted", "aggregator", "unverified"})
 STATUSES = frozenset({"attempted", "succeeded", "failed", "rate_limited"})
+FREE_MECHANISMS = frozenset({
+    "model_zero_text_price", "account_free_plan", "daily_free_allowance",
+    "no_independent_capacity", "unverified",
+})
 MAX_RECEIPT_BYTES = 2 * 1024 * 1024
 OFFICIAL_HOSTS = {
     "cohere-direct": "docs.cohere.com",
@@ -47,10 +51,29 @@ def validate_registry(registry: dict) -> list[dict]:
             raise ValueError("Bad model ID")
         if kind in {"direct", "client_restricted"} and model is None:
             raise ValueError("Routable candidate needs exact model ID")
+        mechanism = row.get("free_mechanism")
+        if mechanism not in FREE_MECHANISMS:
+            raise ValueError("Invalid or missing exact free-use mechanism")
+        if kind == "aggregator" and mechanism != "no_independent_capacity":
+            raise ValueError("Aggregator aliases confer no new upstream free capacity")
+        if kind == "unverified" and mechanism != "unverified":
+            raise ValueError("Unverified product must remain unknown")
         if kind in {"aggregator", "unverified"} and row.get("public_free_text") is not False:
             raise ValueError("Unverified or aggregator product cannot claim independent free rate")
-        if kind in {"direct", "client_restricted"} and row.get("public_free_text") is not True:
-            raise ValueError("Free candidate without documented public zero rate")
+        if kind in {"direct", "client_restricted"} and mechanism not in {
+            "model_zero_text_price", "account_free_plan", "daily_free_allowance"
+        }:
+            raise ValueError("Free-use candidate lacks supported free mechanism")
+        if (row.get("public_free_text") is not
+                (mechanism == "model_zero_text_price")):
+            raise ValueError("Published zero text price incorrectly classified")
+        if mechanism in {"account_free_plan", "daily_free_allowance"}:
+            if not isinstance(row.get("free_allowance"), str) or not row["free_allowance"].strip():
+                raise ValueError("Missing account-plan or daily-allowance limit")
+        if mechanism == "daily_free_allowance" and product != "cloudflare-workers-ai":
+            raise ValueError("Daily Neuron allocation applies only to scoped Cloudflare entry")
+        if mechanism == "account_free_plan" and product != "groq-direct":
+            raise ValueError("Groq account free plan is not transferable")
         if kind == "client_restricted" and (product != "opencode-console" or row.get("client") != "opencode"):
             raise ValueError("Console free use must be through OpenCode client")
         if product == "opencode-console" and kind == "direct":
@@ -148,6 +171,8 @@ def report(registry: dict, receipts: list[dict] | None = None) -> dict:
             "client": row["client"],
             "quota_pool": row["quota_pool"],
             "public_free_text_rate_documented": row["public_free_text"],
+            "free_mechanism": row["free_mechanism"],
+            "free_allowance": row.get("free_allowance"),
             "privacy": row["privacy"],
             "claimed_successes": counts[(key, "succeeded")],
             "claimed_attempts": sum(counts[(key, s)] for s in STATUSES),
@@ -160,7 +185,21 @@ def report(registry: dict, receipts: list[dict] | None = None) -> dict:
     documented_free_pools = sorted({
         r["quota_pool"] for r in rows
         if r["kind"] in {"direct", "client_restricted"}
-        and r["public_free_text"] is True
+        and r["free_mechanism"] in {
+            "model_zero_text_price", "account_free_plan", "daily_free_allowance"
+        }
+    })
+    zero_price_pools = sorted({
+        r["quota_pool"] for r in rows
+        if r["free_mechanism"] == "model_zero_text_price"
+    })
+    free_plan_pools = sorted({
+        r["quota_pool"] for r in rows
+        if r["free_mechanism"] == "account_free_plan"
+    })
+    allowance_pools = sorted({
+        r["quota_pool"] for r in rows
+        if r["free_mechanism"] == "daily_free_allowance"
     })
     unknown_products = sorted(r["product"] for r in rows if r["kind"] == "unverified")
     aggregator_products = sorted(r["product"] for r in rows if r["kind"] == "aggregator")
@@ -173,8 +212,11 @@ def report(registry: dict, receipts: list[dict] | None = None) -> dict:
         "agent_dispatch_authorized": False,
         "declared_quota_group_count": len(pools),
         "declared_quota_groups": pools,
-        "documented_public_free_rate_quota_group_count": len(documented_free_pools),
-        "documented_public_free_rate_quota_groups": documented_free_pools,
+        "public_free_candidate_quota_group_count": len(documented_free_pools),
+        "public_free_candidate_quota_groups": documented_free_pools,
+        "published_zero_text_rate_groups": zero_price_pools,
+        "free_account_plan_groups": free_plan_pools,
+        "daily_free_allowance_groups": allowance_pools,
         "account_entitlement_proven_free_groups": [],
         "independently_confirmed_herdr_active_groups": [],
         "unverified_products": unknown_products,

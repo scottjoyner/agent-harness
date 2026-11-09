@@ -92,3 +92,26 @@ the offline audit's ability to run in the strict sandbox.
 
 Auto-Router event projection additionally rejects ambiguous JSONL,
 unhashable product/model identities, and fabricated token/agent fields.
+
+## 08:22 America/New_York supplementary live audit
+
+x1-370 original HERDR branch remains \`bc32d01\`, research worktree
+\`706dd49\` before this change, both originally clean. Live SSH found
+no HERDR, Omnigent, OpenCode, Kilo, Command Code or BuffLINK processes
+on Lenovo or Destroyer. Re-running Lenovo's local preflight with the
+pilot's private PATH found \`configuration_valid=true\`,
+\`bootstrap_ready=true\`, \`dispatch_ready=false\`,
+\`model_pins_verified=false\`, no missing executables.
+
+9router's provider service is a timer-driven successful one-shot, not
+a persistent execution worker. OpenCode delivery is running, but that
+does not establish HERDR execution or zero-billing proof. No
+authenticated request, inference, credential, merge, config, or host
+security change was performed.
+
+Current official documents distinguish Cloudflare's free daily Neuron
+allocation (positive token unit prices) and Groq Free account status
+from product-specific published $0 token rates. The offline catalog
+and validator were corrected accordingly. These are provider
+classification changes in the **research artifact**, not externally
+new free-first routing alerts and not watch notification authority.
