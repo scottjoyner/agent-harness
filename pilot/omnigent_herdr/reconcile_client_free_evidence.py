@@ -22,6 +22,7 @@ AUTH_NAME = {
     "opencode-zen": "opencode",
     "nvidia-build": "nvidia",
     "ovh-anonymous": None,
+    "blockrun-anonymous": None,
     "aihorde-community": None,
 }
 MAX_OBSERVATION_BYTES = 1_000_000

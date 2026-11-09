@@ -19,7 +19,8 @@
     "Mistral Labs models may be free of charge, but Mistral Free account mode does not grant API access; do not auto provision or call them.",
     "OVH anonymous API access must be treated as a tightly capped public-synthetic-only research route, not paid-account or production admission.",
     "AI Horde uses volunteer operators with potential prompt visibility; prohibit confidential work and tool-dependent agent tasks.",
-    "Kilo free model aliases are a gateway route; a successful Kilo synthetic call is not a new physical upstream quota or direct Cohere account entitlement."
+    "Kilo free model aliases are a gateway route; a successful Kilo synthetic call is not a new physical upstream quota or direct Cohere account entitlement.",
+    "BlockRun anonymous only checks exact live billing_mode free and zero numeric input/output prices before each request. No wallet, x402 or paid fallback; reject gateway model substitution."
   ],
   "candidates": [
     {
@@ -184,6 +185,22 @@
       "privacy": "zero_retention_documented",
       "risk": "Promotional Free on OpenCode with published 100 requests/day; hosted in China and subject to residency/privacy approval.",
       "free_mechanism": "model_zero_text_price"
+    },
+    {
+      "product": "blockrun-anonymous",
+      "model_id": "poolside/laguna-xs-2.1",
+      "kind": "direct",
+      "client": "restricted_api_broker",
+      "public_free_text": false,
+      "quota_pool": "blockrun-free-ip",
+      "primary_urls": [
+        "https://blockrun.ai/docs/api-reference/models",
+        "https://blockrun.ai/docs/api-reference/rate-limits"
+      ],
+      "privacy": "unverified_public_synthetic_only",
+      "risk": "Anonymous free gateway has 30 RPM/300 RPH per IP, but the exact live model must currently have billing_mode free and numeric zero input/output pricing. Gateway may substitute upstream; reject response identity mismatch. Payment and x402 are forbidden. Gateway quota is not independent physical upstream compute.",
+      "free_mechanism": "anonymous_dynamic_catalog_free",
+      "free_allowance": "BlockRun free model requests: 30/min and 300/hour/IP, no wallet/key; requires immediate live catalog billing_mode=free and numeric zero text-token prices."
     },
     {
       "product": "ovh-anonymous",

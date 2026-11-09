@@ -12,7 +12,7 @@ KINDS = frozenset({"direct", "client_restricted", "aggregator", "unverified"})
 STATUSES = frozenset({"attempted", "succeeded", "failed", "rate_limited"})
 FREE_MECHANISMS = frozenset({
     "model_zero_text_price", "account_free_plan", "daily_free_allowance",
-    "dev_trial_free_endpoint", "anonymous_public_access",
+    "dev_trial_free_endpoint", "anonymous_public_access", "anonymous_dynamic_catalog_free",
     "community_volunteer_free", "no_independent_capacity", "unverified",
 })
 MAX_RECEIPT_BYTES = 2 * 1024 * 1024
@@ -27,6 +27,7 @@ OFFICIAL_HOSTS = {
     "xai-direct": "docs.x.ai",
     "nvidia-build": "build.nvidia.com",
     "ovh-anonymous": "docs.ovhcloud.com",
+    "blockrun-anonymous": "blockrun.ai",
     "aihorde-community": "oai.aihorde.net",
     "9router": "github.com",
     "omniroute": "github.com",
@@ -67,7 +68,7 @@ def validate_registry(registry: dict) -> list[dict]:
         if kind in {"direct", "client_restricted"} and mechanism not in {
             "model_zero_text_price", "account_free_plan", "daily_free_allowance",
             "dev_trial_free_endpoint", "anonymous_public_access",
-            "community_volunteer_free",
+            "anonymous_dynamic_catalog_free", "community_volunteer_free",
         }:
             raise ValueError("Free-use candidate lacks supported free mechanism")
         if (row.get("public_free_text") is not
@@ -75,7 +76,7 @@ def validate_registry(registry: dict) -> list[dict]:
             raise ValueError("Published zero text price incorrectly classified")
         if mechanism in {"account_free_plan", "daily_free_allowance",
                          "dev_trial_free_endpoint", "anonymous_public_access",
-                         "community_volunteer_free"}:
+                         "anonymous_dynamic_catalog_free", "community_volunteer_free"}:
             if not isinstance(row.get("free_allowance"), str) or not row["free_allowance"].strip():
                 raise ValueError("Missing account-plan or daily-allowance limit")
         if mechanism == "daily_free_allowance" and product != "cloudflare-workers-ai":
@@ -86,6 +87,8 @@ def validate_registry(registry: dict) -> list[dict]:
             raise ValueError("NVIDIA development trial is not transferable")
         if mechanism == "anonymous_public_access" and product != "ovh-anonymous":
             raise ValueError("OVH anonymous allowance is not transferable")
+        if mechanism == "anonymous_dynamic_catalog_free" and product != "blockrun-anonymous":
+            raise ValueError("BlockRun free-catalog quota is not transferable")
         if mechanism == "community_volunteer_free" and product != "aihorde-community":
             raise ValueError("AI Horde voluntary compute is not transferable")
         if kind == "client_restricted" and (product != "opencode-console" or row.get("client") != "opencode"):
@@ -201,7 +204,8 @@ def report(registry: dict, receipts: list[dict] | None = None) -> dict:
         if r["kind"] in {"direct", "client_restricted"}
         and r["free_mechanism"] in {
             "model_zero_text_price", "account_free_plan", "daily_free_allowance",
-            "anonymous_public_access", "community_volunteer_free"
+            "anonymous_public_access", "anonymous_dynamic_catalog_free",
+            "community_volunteer_free"
         }
     })
     zero_price_pools = sorted({
@@ -223,6 +227,10 @@ def report(registry: dict, receipts: list[dict] | None = None) -> dict:
     anonymous_pools = sorted({
         r["quota_pool"] for r in rows
         if r["free_mechanism"] == "anonymous_public_access"
+    })
+    dynamic_free_pools = sorted({
+        r["quota_pool"] for r in rows
+        if r["free_mechanism"] == "anonymous_dynamic_catalog_free"
     })
     volunteer_pools = sorted({
         r["quota_pool"] for r in rows
@@ -246,6 +254,7 @@ def report(registry: dict, receipts: list[dict] | None = None) -> dict:
         "daily_free_allowance_groups": allowance_pools,
         "development_trial_endpoint_groups": dev_trial_pools,
         "anonymous_public_test_groups": anonymous_pools,
+        "anonymous_dynamic_catalog_groups": dynamic_free_pools,
         "community_volunteer_groups": volunteer_pools,
         "account_entitlement_proven_free_groups": [],
         "independently_confirmed_herdr_active_groups": [],

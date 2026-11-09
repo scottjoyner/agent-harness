@@ -20,13 +20,14 @@ class FreeAPIReadinessTests(unittest.TestCase):
         self.assertFalse(out["agent_dispatch_authorized"])
         self.assertFalse(out["independent_inference_verified"])
         self.assertEqual(out["provider_requests_sent"], 0)
-        self.assertEqual(out["public_free_candidate_quota_group_count"], 9)
+        self.assertEqual(out["public_free_candidate_quota_group_count"], 10)
         self.assertEqual(len(out["published_zero_text_rate_groups"]), 5)
         self.assertEqual(out["free_account_plan_groups"], ["groq-free-plan"])
         self.assertEqual(out["daily_free_allowance_groups"], ["cloudflare-workers-ai-neurons"])
         self.assertEqual(out["development_trial_endpoint_groups"], ["nvidia-build-trial"])
         self.assertEqual(out["anonymous_public_test_groups"], ["ovh-anonymous-2rpm"])
         self.assertEqual(out["community_volunteer_groups"], ["aihorde-community-volunteer"])
+        self.assertEqual(out["anonymous_dynamic_catalog_groups"], ["blockrun-free-ip"])
         self.assertNotIn("nvidia-build-trial", out["public_free_candidate_quota_groups"])
         self.assertEqual(out["account_entitlement_proven_free_groups"], [])
         self.assertEqual(out["independently_confirmed_herdr_active_groups"], [])
@@ -72,6 +73,16 @@ class FreeAPIReadinessTests(unittest.TestCase):
         cf["public_free_text"] = True
         with self.assertRaises(ValueError):
             validate_registry(damaged)
+
+    def test_blockrun_dynamic_catalog_is_not_permanent_zero_price(self):
+        row=next(r for r in validate_registry(REGISTRY) if r["product"]=="blockrun-anonymous")
+        self.assertEqual(row["model_id"],"poolside/laguna-xs-2.1")
+        self.assertEqual(row["free_mechanism"],"anonymous_dynamic_catalog_free")
+        self.assertFalse(row["public_free_text"])
+        self.assertEqual(row["quota_pool"],"blockrun-free-ip")
+        out=report(REGISTRY)
+        self.assertIn("blockrun-free-ip",out["anonymous_dynamic_catalog_groups"])
+        self.assertNotIn("blockrun-free-ip",out["published_zero_text_rate_groups"])
 
     def test_anonymous_and_volunteer_are_not_zero_token_price(self):
         rows = validate_registry(REGISTRY)

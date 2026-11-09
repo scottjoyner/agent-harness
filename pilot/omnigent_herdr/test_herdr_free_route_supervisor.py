@@ -31,6 +31,9 @@ def good_runner(route, binary, *, offline):
             "local_zero_cloud_cost": True,
             "model_identity_verified": True,
             "local_model_done_normally": True,
+            "catalog_free_exact": True,
+            "free_without_payment_credentials": True,
+            "external_provider_inference_requests": 1,
             "provider_requests_sent": 1,
         })
     else:
@@ -63,8 +66,9 @@ class SafeControllerTests(unittest.TestCase):
         self.assertEqual({r["kind"] for r in rows},{"prior_observation"})
         today=sup.plan(rows,day=self.day)
         self.assertFalse(any(today["route_states"][r]["eligible_for_single_synthetic"]
-                             for r in sup.PUBLIC_ROUTES))
+                             for r in sup.HISTORICAL_PUBLIC_ROUTES))
         self.assertTrue(today["route_states"]["deathstar"]["eligible_for_single_synthetic"])
+        self.assertTrue(today["route_states"]["blockrun"]["eligible_for_single_synthetic"])
         tomorrow=sup.plan(rows,day="2026-11-10")
         self.assertTrue(all(r["eligible_for_single_synthetic"] for r in tomorrow["route_states"].values()))
         with self.assertRaises(sup.Hold):
@@ -99,6 +103,17 @@ class SafeControllerTests(unittest.TestCase):
         self.assertEqual(rows[0]["kind"],"prior_observation")
         self.assertFalse(sup.plan(rows,day=self.day)["route_states"]["ovh"]["eligible_for_single_synthetic"])
         self.assertTrue(sup.plan(rows,day="2026-11-10")["route_states"]["ovh"]["eligible_for_single_synthetic"])
+
+    def test_blockrun_enforces_fresh_catalog_price_and_exact_model(self):
+        good=good_runner("blockrun",self.binary,offline=False)
+        self.assertTrue(sup.validate_canary_result("blockrun",good,offline=False))
+        for field in ("catalog_free_exact","model_identity_verified",
+                      "free_without_payment_credentials","exact_answer_passed"):
+            bad=dict(good);bad[field]=False
+            with self.subTest(field=field):
+                self.assertFalse(sup.validate_canary_result("blockrun",bad,offline=False))
+        bad=dict(good);bad["external_provider_inference_requests"]=0
+        self.assertFalse(sup.validate_canary_result("blockrun",bad,offline=False))
 
     def test_deathstar_local_verdict_requires_correctness_and_zero_cloud(self):
         base=good_runner("deathstar",self.binary,offline=False)
@@ -158,14 +173,14 @@ class SafeControllerTests(unittest.TestCase):
                         runner=good_runner, today=self.day)
         self.assertEqual(len(sup.read_journal(self.state / "receipts.jsonl")), 2)
 
-    def test_four_routes_use_independent_daily_slots(self):
+    def test_five_routes_use_independent_daily_slots(self):
         for route in sup.ROUTES:
             sup.execute(self.state, self.binary, route, offline=True,
                         runner=good_runner, today=self.day)
         state=sup.plan(sup.read_journal(self.state / "receipts.jsonl"), day=self.day)
         self.assertEqual({k for k,v in state["route_states"].items()
                           if v["eligible_for_single_synthetic"]}, set())
-        self.assertEqual(len(sup.read_journal(self.state / "receipts.jsonl")), 8)
+        self.assertEqual(len(sup.read_journal(self.state / "receipts.jsonl")), 10)
 
     def test_future_day_permits_one_only_after_completed_prior_day(self):
         sup.execute(self.state,self.binary,"kilo",offline=True,

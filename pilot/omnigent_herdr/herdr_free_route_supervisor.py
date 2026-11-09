@@ -20,7 +20,8 @@ import stat
 from collections import Counter
 from typing import Callable
 
-PUBLIC_ROUTES = ("ovh", "kilo", "horde")
+HISTORICAL_PUBLIC_ROUTES = ("ovh", "kilo", "horde")
+PUBLIC_ROUTES = HISTORICAL_PUBLIC_ROUTES + ("blockrun",)
 LOCAL_ROUTES = ("deathstar",)
 ROUTES = PUBLIC_ROUTES + LOCAL_ROUTES
 PRIOR_WITNESS_MODEL_BY_ROUTE = {
@@ -253,7 +254,7 @@ def import_prior_witness(state: pathlib.Path, witness: dict, *,
                 or row.get("independent_provider_invoice_attested") is not False):
             raise Hold("Prior witness cannot be treated as a route attempt")
         observed_routes.append(route)
-    if set(observed_routes) != set(PUBLIC_ROUTES):
+    if set(observed_routes) != set(HISTORICAL_PUBLIC_ROUTES):
         raise Hold("Prior witness route coverage does not match")
     valid_private_dir(state, create=True)
     lock = state / ".lock"
@@ -271,7 +272,7 @@ def import_prior_witness(state: pathlib.Path, witness: dict, *,
         path = state / "receipts.jsonl"
         if read_journal(path):
             raise Hold("Historical import allowed only on a fresh journal")
-        for route in PUBLIC_ROUTES:
+        for route in HISTORICAL_PUBLIC_ROUTES:
             append_event(path, {
                 "schema": SCHEMA, "route": route,
                 "kind": "prior_observation", "utc_day": expected_day,
@@ -279,7 +280,7 @@ def import_prior_witness(state: pathlib.Path, witness: dict, *,
             })
     finally:
         os.close(fd)
-    return {"historical_observations_consumed": len(PUBLIC_ROUTES), "day": expected_day,
+    return { "historical_observations_consumed": len(HISTORICAL_PUBLIC_ROUTES), "day": expected_day,
             "independent_provider_billing_verified": False,
             "historical_pre_dispatch_journal_verified": False,
             "background_dispatch_enabled": False, "decision": "HOLD"}
@@ -371,6 +372,13 @@ def validate_canary_result(route: str, result: dict, *, offline: bool) -> bool:
             result.get("gateway_self_reported_zero_charge") is True
             and result.get("gateway_model_identity_matched") is True
         )
+    if route == "blockrun":
+        base = base and (
+            result.get("catalog_free_exact") is True
+            and result.get("model_identity_verified") is True
+            and result.get("free_without_payment_credentials") is True
+            and result.get("external_provider_inference_requests") == 1
+        )
     if route == "deathstar":
         base = base and (
             result.get("local_zero_cloud_cost") is True
@@ -386,8 +394,9 @@ def canary_runner(route: str, binary: pathlib.Path, *, offline: bool) -> dict:
     from herdr_kilo_anonymous_canary import run as kilo
     from herdr_horde_anonymous_canary import run as horde
     from herdr_deathstar_local_canary import run as deathstar
+    from herdr_blockrun_anonymous_canary import run as blockrun
     routes = {"ovh": ovh, "kilo": kilo, "horde": horde,
-              "deathstar": deathstar}
+              "deathstar": deathstar, "blockrun": blockrun}
     return routes[route](str(binary), offline=offline)
 
 

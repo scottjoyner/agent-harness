@@ -388,3 +388,24 @@ The cross-consumer auditor reports three third-party
 free routes plus one separate local route. Existing
 account-backed candidate providers remain unadmitted,
 and all production decisions remain HOLD.
+
+## BlockRun: fourth external live HERDR route
+
+Destroyer read BlockRun's public catalog and found exact
+Poolside Laguna XS 2.1 marked free with zero numeric
+input/output prices. It then ran one real model call
+through the pinned private HERDR research supervisor.
+A physical offline HERDR round trip passed first.
+
+The live request returned HTTP 200, a model-identical and
+exact-answer response, with a matching guest/broker receipt.
+The supervisor recorded one durable start before the call
+and terminal canary_pass afterward. No credentials, x402,
+payment wallet or private task were transmitted. The
+provider call count was exactly one.
+
+There are now four external research responses (OVH, Kilo,
+AI Horde, BlockRun) and one separate local Deathstar
+Ollama response. All five are one-shot public-synthetic
+model observations, NOT a continuously running agent
+workload or independent billing authorization.

@@ -28,6 +28,16 @@ class CrossConsumerTests(unittest.TestCase):
         self.path.write_text("".join(json.dumps(r)+"\n" for r in rows))
         self.path.chmod(0o600)
 
+    def test_blockrun_separate_gateway_attempts_are_accounted(self):
+        self.write([
+            fixture("model-attempt-start",provider="blockrun",attempt="blockrun-a"),
+            fixture("model-attempt",provider="blockrun",attempt="blockrun-a"),
+        ])
+        r=audit.load_router_events(self.path,now=NOW)
+        self.assertEqual(r["routes"]["blockrun"]["attempts_today_utc"],1)
+        self.assertEqual(r["routes"]["blockrun"]["successes_today_utc"],1)
+        self.assertEqual(r["routes"]["kilo"]["attempts_today_utc"],0)
+
     def test_count_starts_not_just_completed_successes(self):
         self.write([
             fixture("model-attempt-start"),
@@ -133,8 +143,8 @@ class CrossConsumerTests(unittest.TestCase):
             },
         }
         result=audit.reconcile(router,herdr,now=NOW)
-        self.assertEqual(result["observed_route_count"],4)
-        self.assertEqual(result["external_route_count"],3)
+        self.assertEqual(result["observed_route_count"],5)
+        self.assertEqual(result["external_route_count"],4)
         self.assertEqual(result["local_route_count"],1)
         self.assertEqual(result["local_routes"][0]["route"],"deathstar")
         self.assertEqual(result["local_routes"][0]["third_party_cloud_quota"],"NOT_APPLICABLE")

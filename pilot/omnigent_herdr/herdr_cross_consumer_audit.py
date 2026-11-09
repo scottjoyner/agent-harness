@@ -16,7 +16,7 @@ import re
 import stat
 import sys
 
-ROUTES = ("kilo", "ovh", "horde")
+ROUTES = ("kilo", "ovh", "horde", "blockrun")
 LOCAL_ROUTES = ("deathstar",)
 PLAN_ROUTES = set(ROUTES + LOCAL_ROUTES)
 SOURCE_MAX = 40 * 1024 * 1024

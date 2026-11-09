@@ -873,3 +873,68 @@ Official documentation:
 https://github.com/QwenLM/Qwen3/blob/main/docs/source/getting_started/concepts.md
 https://docs.ollama.com/api
 https://lmstudio.ai/docs/developer/openai-compat
+
+## Anonymous BlockRun free model research canary, November 9
+
+BlockRun is a new fourth anonymous external research gateway
+and the fifth HERDR path when counting Deathstar local Ollama.
+Its official docs publish 30 free requests/minute and 300/hour
+per IP, provided the exact model is currently marked free.
+Sources:
+https://blockrun.ai/docs/api-reference/models
+https://blockrun.ai/docs/api-reference/rate-limits
+
+A public, unauthenticated HTTPS model catalog request from
+Destroyer returned 117 models and a unique entry for
+poolside/laguna-xs-2.1 with billing_mode free and numeric
+zero input/output pricing.
+
+The BlockRun canary requires a fresh, exact, zero-priced
+catalog model before it can send one fixed synthetic task.
+The isolated HERDR guest has no network, credentials or
+wallet. The host broker disables redirects/proxies and
+has no paid fallback. The response must have the exact
+model ID, correct ORBIT answer and matching HERDR receipt.
+A paid/missing model, incorrect answer, model substitution,
+payment demand or missing rate evidence returns HOLD.
+
+The source-controlled research supervisor added BlockRun
+as a fifth route BEFORE the physical request. The
+Destroyer pinned persistent journal originally permitted
+only BlockRun for November 9; its other four paths were
+already used. An offline HERDR mock passed with zero
+provider calls. One live supervised attempt then returned
+canary_pass, one provider request, and HERDR attribution.
+Its durable start and terminal records were verified,
+and no repeat same-day route is available in that journal.
+
+First-party observation metadata:
+2026-11-09-BLOCKRUN-HERDR-CANARY.json.
+This is NOT an independent signed provider invoice or
+fleet-wide quota lease. Independent gateway quota does not
+imply distinct physical model capacity. Production and
+confidential payload routing remain HOLD.
+
+The research inventory now includes a BlockRun dynamic
+free-catalog quota pool, separate from Cohere Direct and
+Kilo, and no permanent price entitlement is inferred.
+The broker has eleven qualified candidate quota pools
+including account-based conditional-free and trials.
+Deathstar local is not an external quota group.
+
+Cross-consumer read-only reconciliation now counts four
+external gateway/provider route names (OVH, Kilo, AI Horde
+and BlockRun) plus the Deathstar local route. Sanitized
+five-route results:
+2026-11-09-CROSS-CONSUMER-FREE-USE-AUDIT-WITH-BLOCKRUN.json.
+
+On Xwing, the installed OpenCode client had an OpenRouter
+credential entry but no OpenCode Console credential entry.
+Only provider-name presence was examined; no secret values
+were exposed. The Console free routes are still unverified.
+OpenRouter exact free models are documented, but account
+quota and independently witnessed cost are unverified.
+
+No paid fallback, new persistent service, production release,
+unattended schedule, agent coding session, or private task
+routing was authorized by this one-shot research result.
