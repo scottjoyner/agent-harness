@@ -169,3 +169,57 @@ Neither implies account entitlement or a successful HERDR execution.
    Do not rotate among every available model for synthetic “utilization.”
 5. Only source-custodied external usage receipts and provider-side $0
    billing witnesses justify reporting a pool as “HERDR verified active.”
+
+## HERDR free-API shadow egress contract: physical test (November 9)
+
+New \`free_egress_shadow.py\` adds a narrowly scoped AF_UNIX
+metadata-only broker path with **no network forwarding or credentials**.
+The worker sends an exact \`product\` and \`model_id\`; the host-side
+broker returns the published candidate's mechanism, quota pool and client
+restriction while explicitly returning \`model_egress_authorized=false\`
+and \`agent_dispatch_authorized=false\`. Unknown models, generic
+OpenRouter aliases, aggregator aliases, cross-product shortcuts, attempts
+to dispatch, extra keys, malformed JSON and mismatched peer UIDs are
+denied. Source products must pass the earlier official-host validation.
+
+Review two safe modes:
+
+\`\`\`bash
+python3 -B pilot/omnigent_herdr/free_egress_shadow.py --pending-canaries
+python3 -B -m unittest discover -s pilot/omnigent_herdr -p 'test_free_egress_shadow.py'
+\`\`\`
+
+\`--pending-canaries\` yields **one exact model per distinct publicly
+documented free mechanism quota group**, seven groups total. Every
+row remains HOLD, and the command emits no model request or credentials.
+Default physical mode runs five fixed metadata/denial messages via a
+Unix socket inside an ephemeral Bubblewrap sandbox, confirms network,
+private-host-file and Linux process privilege/PID isolation, then
+removes its disposable files. Do **not** run it on Lenovo while its
+sandbox is denied.
+
+On 2026-11-09, Fleet Commander ran this default physical test on
+Destroyer from source tar unpacked into an ephemeral private scratch
+directory. The result showed \`candidate_exchange_passed=true\`,
+\`process_privileges_isolated=true\`,
+\`direct_network_denied=true\`, \`host_private_data_denied=true\`,
+\`provider_requests_forwarded=0\` and no errors. The same-UID check
+is **not** independent peer identity or lease custody: those gates remain
+false. This is a synthetic transport acceptance only, not live HERDR.
+
+### Required changes before ANY real dispatch
+
+- Independent broker/worker identity binding, revocable workload lease,
+  receipt and revocation authority; protect socket from same-user hijack.
+- Separate credential custodian; allowlisted fixed provider HTTPS
+  host/method/path; no arbitrary proxy targets; no redirects.
+- Independent current account-plan/billing witness, exact zero-cost
+  model or free allowance and strict quota-reservation fail-close;
+  no paid fallback, no recharge and no permission to exceed a free cap.
+- Distinct OpenCode Console worker path, Zen account scope, gateway
+  physical upstream quota dedup and modality-specific pricing.
+- Privacy approval for synthetic/non-sensitive canary payloads,
+  comprehensive PII/secret redaction and independently custodied
+  provider-side inference/billing outcome receipts.
+- Constrained one-shot canary with explicit operator approval and
+  rollback, before any real task, multi-agent concurrency or deployment.

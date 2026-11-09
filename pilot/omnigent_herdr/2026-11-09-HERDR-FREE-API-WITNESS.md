@@ -115,3 +115,22 @@ from product-specific published $0 token rates. The offline catalog
 and validator were corrected accordingly. These are provider
 classification changes in the **research artifact**, not externally
 new free-first routing alerts and not watch notification authority.
+
+## Physical AF_UNIX exact-model shadow broker — November 9
+
+Existing \`egress_broker_probe.py\` ran against live Destroyer:
+\`synthetic_socket_verified=true\`,
+\`broker_peer_uid_verified=true\`,
+\`sandbox_direct_network_denied=true\`,
+\`sandbox_host_secret_unreadable=true\` and
+\`provider_requests_forwarded=0\`.
+
+New \`free_egress_shadow.py\` ran against Destroyer with real
+metadata-only broker and fixed synthetic guest messages over the
+same isolated socket pattern. It reported \`candidate_exchange_passed=true\`,
+\`process_privileges_isolated=true\`, direct network denied, private
+host files denied and zero provider requests. Cross-product and alias
+attempts were rejected; independently verified execution/lease owner
+and provider billing remained false. The candidate queue returns seven
+distinct quota pools, all HOLD; neither this run nor the queue uses
+any API credential or external LLM service.
