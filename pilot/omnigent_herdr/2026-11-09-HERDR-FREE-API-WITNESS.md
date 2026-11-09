@@ -251,3 +251,29 @@ eight seconds without model text, and the temporary sandbox was
 discarded. This timeout is not a successful HERDR model request or
 provider consumption proof. All real API egress and billing gates
 remain HOLD.
+
+## Real anonymous OVH model-generation receipt (late afternoon November 9)
+
+Destroyer successfully completed **one** exact-model Mistral Small 3.2
+anonymous OVH POST with a public synthetic prompt, 16 output-token cap,
+fixed host/path, empty provider auth and no paid fallback. The actual
+HERDR 0.9.1 process controlled the pane that issued the AF_UNIX
+broker request, and its compact hash return receipt matched the
+broker's response. The OVH endpoint returned HTTP 200 with nonempty
+model text, confirming genuine external inference.
+The research result reported \`herdr_attributed=true\`,
+\`herdr_broker_roundtrip_verified=true\`,
+\`model_response_received=true\` and
+\`provider_requests_sent=1\`.
+
+The first gpt-oss-20b model attempt returned a TimeoutError and
+was never counted as a successful generation. A corrected offline
+Unix-socket receipt test passed with zero provider calls before
+the successful Mistral invocation.
+
+The host and guest ran in disposable directories with no home or
+credentials visible in the guest, no direct guest networking, no
+repository state changes and no persistent HERDR worker. The
+provider invoice and independent identity/lease custody gates
+remain unverified. The local return hash is not a signed
+third-party receipt. Production routing remains HOLD.

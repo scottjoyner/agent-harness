@@ -523,3 +523,60 @@ billing receipts, then authorize one controlled HERDR-managed agent
 request. Expand to Console, Groq, Gemini, Cohere, Cloudflare and the
 NVIDIA trial only when each distinct product and quota is proven safe.
 Never promote a mere catalog listing to account permission.
+
+## First actual HERDR-attributed anonymous provider inference — OVH (November 9)
+
+\`herdr_ovh_anonymous_canary.py\` adds a physically executed, opt-in
+research canary using **a single fixed public prompt** and an
+**anonymous-access** OVH route with **no account or credential**:
+\`https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions\`,
+exact model \`Mistral-Small-3.2-24B-Instruct-2506\`. Here "anonymous"
+means no Authorization header or billing identity; it does **not**
+mean independent vendor invoice custody. OVH documents anonymous
+access at 2 requests/minute per IP and model. The prompt is only
+"Reply with one word: ORBIT", with at most 16 output tokens; no
+repository, user data, API key or chat history is included.
+
+The research host broker listens once on an ephemeral AF_UNIX socket
+inside a private disposable directory. It accepts only a matching
+structured request bearing a fresh nonce, the one exact approved
+model and a fixed operation. The guest uses a temporary HOME and
+rootless Bubblewrap with \`--unshare-net\`, \`--unshare-pid\`,
+\`--cap-drop ALL\`, NoNewPrivs, no host home and read-only executable
+mounts. HERDR 0.9.1 opens a real named terminal session, runs the
+guest's fixed Python socket client inside its pane, and reads a
+hash-derived return receipt. The broker alone makes the single
+anonymous HTTPS POST (with redirect and proxy forwarding disabled).
+Both sides' receipts must agree; no retries or paid fallback are
+available. This is explicitly **not** an OpenCode model turn,
+production key integration, independently verified workload lease,
+or general-purpose egress proxy.
+
+Physical Destroyer results:
+- Initial \`gpt-oss-20b\` attempt: one anonymous request, timed out;
+  after correcting a separate guest receipt-printing bug,
+  the offline broker round trip was PASS without network calls.
+- Final pinned Mistral Small 3.2 request: **HTTP 200**,
+  \`provider_response_status=RESPONSE\`,
+  \`model_response_received=true\`,
+  \`herdr_attributed=true\`,
+  \`herdr_broker_roundtrip_verified=true\`,
+  \`guest_exit=0\`, \`broker_messages_accepted=1\`,
+  \`provider_requests_sent=1\`, \`credential_used=false\`.
+- \`production_dispatch_authorized=false\` and overall
+  \`decision=HOLD\` in all cases.
+
+This is the first confirmed external inference response triggered
+from a HERDR-controlled isolated terminal in this research branch.
+The return receipt is locally matched but **not** independently
+signed or checked against a provider billing ledger. It warrants
+research-only **one-shot canary PASS**, not a fleet-wide active route
+or a continuously running HERDR/Omnigent agent.
+
+The free tier, model list and costs can change. Before production
+or private project data: independent provider price/quota/custody
+witness, a separately approved host broker with revocable worker
+leases, durable audited receipts, privacy review and per-model caps.
+Official docs:
+- https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities
+- https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-getting-started
