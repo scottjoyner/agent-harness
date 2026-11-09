@@ -26,6 +26,8 @@ def good_runner(route, binary, *, offline):
             "provider_http_status": 200,
             "model_response_received": True,
             "exact_answer_passed": True,
+            "gateway_self_reported_zero_charge": True,
+            "gateway_model_identity_matched": True,
             "provider_requests_sent": 1,
         })
     else:
@@ -153,6 +155,21 @@ class SafeControllerTests(unittest.TestCase):
         with self.assertRaises(sup.Hold):
             sup.execute(self.state,self.binary,"ovh",offline=True,
                         runner=good_runner,today=self.day)
+
+    def test_kilo_provider_self_reported_billing_is_required(self):
+        for key in ("gateway_self_reported_zero_charge", "gateway_model_identity_matched"):
+            with self.subTest(failed_field=key):
+                with tempfile.TemporaryDirectory() as scratch:
+                    state=pathlib.Path(scratch)/"private"
+                    state.mkdir(mode=0o700)
+                    def downgraded(route,binary,*,offline):
+                        d=good_runner(route,binary,offline=offline)
+                        d[key]=False
+                        return d
+                    out=sup.execute(state,self.binary,"kilo",runner=downgraded,today=self.day)
+                    self.assertEqual(out["synthetic_result"],"held_or_failed")
+                    self.assertFalse(out["herdr_attributed"])
+                    self.assertEqual(out["provider_requests_sent"],1)
 
     def test_nonempty_wrong_answer_is_not_accepted_as_free_success(self):
         def bad_answer(route, binary, *, offline):

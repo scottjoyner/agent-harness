@@ -343,3 +343,23 @@ answers, consumes their attempt, and does not retry. Previous live
 one-shot observations did not measure this quality criterion.
 No production config, host security setting, account credential,
 model pricing or scheduled service was changed.
+
+## Read-only shared-consumer evidence plus Kilo charge acceptance
+
+x1-370 reconciled its private 9router receipt ledger with the
+Destroyer persistent read-only HERDR plan. Matching attempt IDs
+showed zero unmatched relevant 9router starts/results, zero
+November 9 9router calls for OVH, Kilo or Horde, and one prior
+HERDR observation on each. Source output retained only approved
+aggregate fields at
+2026-11-09-CROSS-CONSUMER-FREE-USE-AUDIT.json.
+No prompt, credential, session ID or raw provider response was
+transferred into the research artifact.
+
+The future Kilo canary now requires response usage fields showing
+integer zero microdollar cost, explicit non-BYOK, exact response
+model ID, exact test answer and existing HERDR broker receipt.
+Offline tests cover billing and identity mismatch. Historical
+live Kilo responses remain UNVERIFIED for billing and quality.
+No new provider requests, background jobs, production changes
+or secret access occurred in this iteration.

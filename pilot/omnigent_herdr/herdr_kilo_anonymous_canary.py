@@ -64,7 +64,17 @@ def do_post():
         if not isinstance(msg,str):return {'http_status':200,'status':'NO_TEXT'}
         answer=msg.strip().strip('"\u201c\u201d\'').strip()
         exact=answer in ('ORBIT', 'ORBIT.', 'ORBIT!')
-        return {'http_status':200,'status':'RESPONSE','text_present':bool(msg.strip()),'exact_answer_passed':exact,'response_sha256':hashlib.sha256(msg.encode()).hexdigest(),'model_returned_exact':obj.get('model')==MODEL}
+        usage=obj.get('usage')
+        cost=(usage.get('cost_microdollars') if isinstance(usage,dict) else None)
+        # Only a literal numeric zero (never bool) plus explicit non-BYOK
+        # qualifies as the gateway's OWN self-reported zero-charge claim.
+        # This is not independent provider invoice or account custody.
+        zero=(type(cost) is int and cost==0 and usage.get('is_byok') is False)
+        return {'http_status':200,'status':'RESPONSE','text_present':bool(msg.strip()),
+                'exact_answer_passed':exact,'response_sha256':hashlib.sha256(msg.encode()).hexdigest(),
+                'model_returned_exact':obj.get('model')==MODEL,
+                'gateway_self_reported_zero_charge':zero,
+                'gateway_is_byok_false':isinstance(usage,dict) and usage.get('is_byok') is False}
     except urllib.error.HTTPError as e:return {'http_status':e.code,'status':'HTTP_ERROR'}
     except Exception as e:return {'status':'FAIL','error_class':type(e).__name__}
 
@@ -111,6 +121,9 @@ def run(herdr, *, offline=False):
         outcome['provider_error_class']=response.get('error_class')
         outcome['model_response_received']=response.get('status')=='RESPONSE' and response.get('text_present') is True
         outcome['exact_answer_passed']=response.get('exact_answer_passed') is True
+        outcome['gateway_self_reported_zero_charge']=response.get('gateway_self_reported_zero_charge') is True
+        outcome['gateway_model_identity_matched']=response.get('model_returned_exact') is True
+        outcome['independently_verified_vendor_billing']=False
         found=re.search(r'HERDR_BROKER_RECEIPT=([a-f0-9]{24})',p.stdout)
         if found:
             witness_hash=hashlib.sha256(json.dumps(response,sort_keys=True).encode()).hexdigest()[:24]
@@ -123,4 +136,4 @@ if __name__=='__main__':
  import argparse
  parser=argparse.ArgumentParser();parser.add_argument('--herdr',required=True);parser.add_argument('--execute',action='store_true');parser.add_argument('--offline',action='store_true');a=parser.parse_args()
  if not a.execute and not a.offline:raise SystemExit('HOLD: opt in --execute; no calls sent')
- x=run(a.herdr,offline=a.offline);print(json.dumps(x,sort_keys=True,indent=2));raise SystemExit(0 if (x.get('herdr_broker_roundtrip_verified') if a.offline else x['herdr_attributed'] and x['model_response_received'] and x['exact_answer_passed']) else 2)
+ x=run(a.herdr,offline=a.offline);print(json.dumps(x,sort_keys=True,indent=2));raise SystemExit(0 if (x.get('herdr_broker_roundtrip_verified') if a.offline else x['herdr_attributed'] and x['model_response_received'] and x['exact_answer_passed'] and x['gateway_self_reported_zero_charge'] and x['gateway_model_identity_matched']) else 2)

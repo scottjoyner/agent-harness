@@ -30,7 +30,7 @@ class DummyOpener:
         return DummyResponse(json.dumps({
             "model":x.MODEL,
             "choices":[{"message":{"content":"ORBIT"}}],
-            "usage":{"completion_tokens":3},
+            "usage":{"completion_tokens":3,"cost_microdollars":0,"is_byok":False},
         }).encode())
 
 
@@ -56,7 +56,39 @@ class CanaryPolicyTests(unittest.TestCase):
         self.assertTrue(result["text_present"])
         self.assertTrue(result["exact_answer_passed"])
         self.assertTrue(result["model_returned_exact"])
+        self.assertTrue(result["gateway_self_reported_zero_charge"])
+        self.assertTrue(result["gateway_is_byok_false"])
         self.assertEqual(result["http_status"],200)
+
+    def test_cost_metadata_absent_or_charged_is_not_zero_witness(self):
+        for cost,byok in ((None,False),(1,False),(-1,False),(True,False),
+                          ("0",False),(0,True),(0,None)):
+            class AlternateOpener:
+                def open(self,req,timeout):
+                    return DummyResponse(json.dumps({
+                        "model":x.MODEL,
+                        "choices":[{"message":{"content":"ORBIT"}}],
+                        "usage":{"cost_microdollars":cost,"is_byok":byok},
+                    }).encode())
+            with self.subTest(cost=cost,byok=byok):
+                with patch.object(x.urllib.request,"build_opener",return_value=AlternateOpener()):
+                    result=x.do_post()
+                self.assertTrue(result["text_present"])
+                self.assertTrue(result["exact_answer_passed"])
+                self.assertFalse(result["gateway_self_reported_zero_charge"])
+
+    def test_different_model_returned_does_not_verify_exact_free_model(self):
+        class OtherModel:
+            def open(self,req,timeout):
+                return DummyResponse(json.dumps({
+                    "model":"some-paid-alternative",
+                    "choices":[{"message":{"content":"ORBIT"}}],
+                    "usage":{"cost_microdollars":0,"is_byok":False},
+                }).encode())
+        with patch.object(x.urllib.request,"build_opener",return_value=OtherModel()):
+            result=x.do_post()
+        self.assertFalse(result["model_returned_exact"])
+        self.assertTrue(result["gateway_self_reported_zero_charge"])
 
     def test_guest_cannot_directly_use_network(self):
         self.assertIn("'--unshare-net'",__import__("pathlib").Path(x.__file__).read_text())

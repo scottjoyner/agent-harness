@@ -742,3 +742,66 @@ local state and other fleet agents may consume the upstream quota.
 Keep unattended dispatch, confidential prompts and paid fallbacks
 disabled until independent custody, global reservations, account
 entitlements, privacy and billing are approved.
+
+## Cross-consumer free-route audit, November 9, 2026
+
+New read-only herdr_cross_consumer_audit.py reconciles Destroyer's
+HERDR research plan against x1-370's 9router receipt ledger. It
+does not run an LLM, read credentials, or print prompts, session IDs,
+account numbers or private paths. It is restricted to the three
+already proven anonymous routes: ovh, kilo and horde. The parser
+matches request-start and result records by attemptId, rejects
+duplicates and orphan results, and counts request starts rather
+than just successful completions. Torn, malformed, future-dated,
+insecure or missing sources fail closed.
+
+Run from the x1-370 research worktree:
+
+    P=pilot/omnigent_herdr
+    ssh -o BatchMode=yes destroyer \
+      'python3 -B - --state "$HOME/.local/state/herdr-free-research/daily" --plan' \
+      < "$P/herdr_free_route_supervisor.py" \
+      | python3 -B "$P/herdr_cross_consumer_audit.py" \
+          --9router-receipts "$HOME/.local/state/9router-fleet-poc/receipts.jsonl" \
+          --herdr-plan -
+
+The sanitized result is stored locally as
+2026-11-09-CROSS-CONSUMER-FREE-USE-AUDIT.json.
+As of November 9 22:10 UTC, HERDR had one previously observed canary
+for each route and 9router had zero November 9 starts on those
+routes; 9router's corresponding historical start/result identities
+matched, with zero unresolved attempts. All three remained HOLD
+for production and global free quota remained UNKNOWN.
+
+These counters do not constitute a shared cross-host quota
+reservation, independent vendor invoice, provider rate-limit check,
+shared IP identity, or signed receipt custody. The audit never
+modifies the 9router timer, OpenCode, HERDR quota state, credentials,
+network routing or production settings.
+
+### Kilo charge and exact identity check
+
+Kilo documents cost_microdollars and is_byok in non-streaming
+usage data. Its free-variant models are recorded at zero gateway
+cost, while BYOK requests may be billed by the upstream provider.
+Updated herdr_kilo_anonymous_canary.py requires an integer
+cost_microdollars equal to zero and explicit is_byok=false before
+claiming Kilo gateway self-reported zero charge. Its response model
+must also match the exact requested free-model ID. The supervisor
+requires those checks plus the exact expected answer, HTTP 200,
+one provider request and a matching HERDR return receipt before
+a future Kilo research canary can PASS.
+
+A missing, positive, string or boolean cost value, an alternate
+model ID, a BYOK request, or a wrong answer now returns HOLD without
+retry. The prior live Kilo canary did not record these usage fields,
+so it remains a successful nonempty response, not an independently
+attested zero-billing or exact-quality pass. No new model request
+was sent in this cross-consumer audit iteration.
+
+Official docs:
+https://kilo.ai/docs/gateway/usage-and-billing
+https://kilo.ai/docs/gateway/authentication
+https://openrouter.ai/collections/free-models/
+https://docs.cohere.com/docs/north-mini-code-1.0
+https://developers.cloudflare.com/workers-ai/platform/pricing/

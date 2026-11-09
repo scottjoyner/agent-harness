@@ -347,7 +347,10 @@ def execute(state: pathlib.Path, binary: pathlib.Path, route: str, *,
                           and result.get("provider_http_status") == 200
                           and result.get("model_response_received") is True
                           and result.get("exact_answer_passed") is True
-                          and result.get("provider_requests_sent") == 1)))
+                          and result.get("provider_requests_sent") == 1
+                          and (route != "kilo" or (
+                              result.get("gateway_self_reported_zero_charge") is True
+                              and result.get("gateway_model_identity_matched") is True)))))
             outcome = "mock_pass" if passed and offline else "canary_pass" if passed else "held_or_failed"
         except BaseException:
             outcome = "runner_exception"
