@@ -8,8 +8,8 @@ import herdr_blockrun_anonymous_canary as br
 
 class Response:
     status=200
-    def __init__(self,url,data):
-        self.url=url;self.data=data
+    def __init__(self,url,data,headers=None):
+        self.url=url;self.data=data;self.headers=headers or {}
     def __enter__(self):return self
     def __exit__(self,*args):return False
     def read(self,count):
@@ -18,11 +18,12 @@ class Response:
 
 
 class FakeOpener:
-    def __init__(self,*,model=None,billing="free",cost=0,answer="ORBIT",catalog_rows=1):
+    def __init__(self,*,model=None,billing="free",cost=0,answer="ORBIT",
+                 catalog_rows=1,fallback_header=None):
         self.calls=[]
         self.model=model or br.MODEL
         self.billing=billing;self.cost=cost;self.answer=answer
-        self.catalog_rows=catalog_rows
+        self.catalog_rows=catalog_rows;self.fallback_header=fallback_header
     def open(self,req,timeout):
         self.calls.append((req,timeout))
         assert timeout<=21
@@ -40,10 +41,11 @@ class FakeOpener:
         assert p["model"]==br.MODEL
         assert p["messages"]==[{"role":"user","content":"Reply with one word: ORBIT"}]
         assert p["max_tokens"]==48
+        headers={"X-Fallback-Model":self.fallback_header} if self.fallback_header is not None else {}
         return Response(req.full_url,{
             "model":self.model,
             "choices":[{"message":{"content":self.answer}}],
-        })
+        },headers=headers)
 
 
 class BlockRunTests(unittest.TestCase):
@@ -59,7 +61,8 @@ class BlockRunTests(unittest.TestCase):
         self.assertEqual([call[0].get_method() for call in f.calls],["GET","POST"])
         self.assertEqual(result["http_status"],200)
         for field in ("catalog_free_exact","model_returned_exact",
-                      "exact_answer_passed","free_without_payment_credentials"):
+                      "exact_answer_passed","free_without_payment_credentials",
+                      "fallback_header_absent"):
             self.assertTrue(result[field])
         self.assertEqual(result["external_provider_inference_requests"],1)
         self.assertFalse(result["independently_verified_billing"])
@@ -74,6 +77,14 @@ class BlockRunTests(unittest.TestCase):
                 self.assertEqual(len(f.calls),1)
                 self.assertEqual(result["status"],"CATALOG_FREE_GATE_HOLD")
                 self.assertEqual(result["external_provider_inference_requests"],0)
+
+    def test_provider_fallback_header_is_refused_even_if_body_model_matches(self):
+        opener=FakeOpener(fallback_header="some-other-upstream-model")
+        out=br.do_post(opener=opener)
+        self.assertEqual(out["status"],"FALLBACK_MODEL_HOLD")
+        self.assertFalse(out["fallback_header_absent"])
+        self.assertEqual(out["external_provider_inference_requests"],1)
+        self.assertEqual(len(opener.calls),2)
 
     def test_wrong_answer_or_model_fails_exact_gate(self):
         for kwargs in ({"model":"other-paid-model"},{"answer":"Wrong."}):

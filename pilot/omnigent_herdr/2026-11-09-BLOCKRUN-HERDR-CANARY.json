@@ -34,5 +34,8 @@
   "production_dispatch_authorized": false,
   "unattended_routing_authorized": false,
   "evidence_type": "first_party_local_physical_observation",
-  "decision": "HOLD"
+  "decision": "HOLD",
+  "provider_fallback_header_absence_verified_at_run_time": false,
+  "upstream_model_identity_independently_verified": false,
+  "historical_result_cannot_be_upgraded_to_current_stricter_acceptance": true
 }

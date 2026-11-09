@@ -375,6 +375,7 @@ def validate_canary_result(route: str, result: dict, *, offline: bool) -> bool:
     if route == "blockrun":
         base = base and (
             result.get("catalog_free_exact") is True
+            and result.get("fallback_header_absent") is True
             and result.get("model_identity_verified") is True
             and result.get("free_without_payment_credentials") is True
             and result.get("external_provider_inference_requests") == 1

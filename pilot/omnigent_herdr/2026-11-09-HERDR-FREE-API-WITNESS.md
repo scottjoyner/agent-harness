@@ -409,3 +409,14 @@ AI Horde, BlockRun) and one separate local Deathstar
 Ollama response. All five are one-shot public-synthetic
 model observations, NOT a continuously running agent
 workload or independent billing authorization.
+
+## BlockRun historical upstream identity qualification
+
+The provider documents automatic fallback and an
+X-Fallback-Model header. The earlier HERDR BlockRun
+response passed the model-ID check in its JSON body,
+but we did not retain/validate the fallback header.
+This is a known historical evidence gap, not proof that
+a fallback occurred. The route's future gate now fails
+closed on any fallback header; source-only negative tests
+pass. The existing same-day quota remains exhausted.

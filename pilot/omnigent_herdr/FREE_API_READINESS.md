@@ -938,3 +938,33 @@ quota and independently witnessed cost are unverified.
 No paid fallback, new persistent service, production release,
 unattended schedule, agent coding session, or private task
 routing was authorized by this one-shot research result.
+
+## BlockRun fallback-header safety refinement
+
+Official BlockRun FAQ:
+https://blockrun.ai/faq
+says unavailable models may be auto-substituted with an
+X-Fallback-Model response header. It also says it retains
+limited request copies for abuse/billing investigations,
+and free upstream providers may train on prompts. The
+BlockRun route remains PUBLIC SYNTHETIC ONLY; it does not
+accept user code, credentials, project files or secrets.
+
+After the first physical research acceptance, the BlockRun
+canary was strengthened to inspect the response header.
+Any present X-Fallback-Model now returns
+FALLBACK_MODEL_HOLD. The supervisor additionally requires
+explicit fallback_header_absent=true for a future
+canary_pass. Offline tests cover a fallback header that
+conflicts with an otherwise apparently correct response
+body, and verify that the single provider attempt is
+still consumed rather than retried.
+
+The earlier live BlockRun response did match the returned
+model ID, and the supervisor at that time recorded
+canary_pass. The fallback header was NOT captured in
+the previous witness, so the true upstream model identity
+cannot be retroactively verified. The machine-readable
+research witness now explicitly says this and does not
+claim that the newer acceptance rule was met. No repeat
+provider call was issued after that research session.

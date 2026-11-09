@@ -32,6 +32,7 @@ def good_runner(route, binary, *, offline):
             "model_identity_verified": True,
             "local_model_done_normally": True,
             "catalog_free_exact": True,
+            "fallback_header_absent": True,
             "free_without_payment_credentials": True,
             "external_provider_inference_requests": 1,
             "provider_requests_sent": 1,
@@ -108,6 +109,7 @@ class SafeControllerTests(unittest.TestCase):
         good=good_runner("blockrun",self.binary,offline=False)
         self.assertTrue(sup.validate_canary_result("blockrun",good,offline=False))
         for field in ("catalog_free_exact","model_identity_verified",
+                      "fallback_header_absent",
                       "free_without_payment_credentials","exact_answer_passed"):
             bad=dict(good);bad[field]=False
             with self.subTest(field=field):

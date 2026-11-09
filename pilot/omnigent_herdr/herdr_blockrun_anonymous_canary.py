@@ -113,6 +113,16 @@ def do_post(*, opener=None):
                 return {"http_status":resp.status,"status":"REJECT",
                         "catalog_free_exact":True,
                         "external_provider_inference_requests":1}
+            # BlockRun explicitly documents the X-Fallback-Model header.
+            # A fallback may be a different model even when the response
+            # body echoes the requested model. Never treat that as an
+            # independently verified exact free-model response.
+            fallback=resp.headers.get("X-Fallback-Model")
+            if fallback is not None:
+                return {"http_status":200,"status":"FALLBACK_MODEL_HOLD",
+                        "catalog_free_exact":True,
+                        "fallback_header_absent":False,
+                        "external_provider_inference_requests":1}
             body=resp.read(65537)
         if len(body)>65536:
             return {"status":"OVERSIZE","catalog_free_exact":True,
@@ -132,6 +142,7 @@ def do_post(*, opener=None):
             "exact_answer_passed":answer in ("ORBIT","ORBIT.","ORBIT!"),
             "response_sha256":hashlib.sha256(content.encode()).hexdigest(),
             "model_returned_exact":obj.get("model")==MODEL,
+            "fallback_header_absent":True,
             "catalog_free_exact":True,
             "free_without_payment_credentials":True,
             "external_provider_inference_requests":1,
@@ -191,6 +202,7 @@ def run(herdr, *, offline=False):
         outcome['model_response_received']=response.get('status')=='RESPONSE' and response.get('text_present') is True
         outcome['exact_answer_passed']=response.get('exact_answer_passed') is True
         outcome['catalog_free_exact']=response.get('catalog_free_exact') is True
+        outcome['fallback_header_absent']=response.get('fallback_header_absent') is True
         outcome['model_identity_verified']=response.get('model_returned_exact') is True
         outcome['free_without_payment_credentials']=response.get('free_without_payment_credentials') is True
         outcome['external_provider_inference_requests']=response.get('external_provider_inference_requests',0)
@@ -207,4 +219,4 @@ if __name__=='__main__':
  import argparse
  parser=argparse.ArgumentParser();parser.add_argument('--herdr',required=True);parser.add_argument('--execute',action='store_true');parser.add_argument('--offline',action='store_true');a=parser.parse_args()
  if not a.execute and not a.offline:raise SystemExit('HOLD: opt in --execute; no calls sent')
- x=run(a.herdr,offline=a.offline);print(json.dumps(x,sort_keys=True,indent=2));raise SystemExit(0 if (x.get('herdr_broker_roundtrip_verified') if a.offline else x['herdr_attributed'] and x['model_response_received'] and x['exact_answer_passed'] and x['catalog_free_exact'] and x['model_identity_verified'] and x['free_without_payment_credentials']) else 2)
+ x=run(a.herdr,offline=a.offline);print(json.dumps(x,sort_keys=True,indent=2));raise SystemExit(0 if (x.get('herdr_broker_roundtrip_verified') if a.offline else x['herdr_attributed'] and x['model_response_received'] and x['exact_answer_passed'] and x['catalog_free_exact'] and x['model_identity_verified'] and x['fallback_header_absent'] and x['free_without_payment_credentials']) else 2)
