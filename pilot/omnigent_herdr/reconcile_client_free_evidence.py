@@ -20,6 +20,7 @@ AUTH_NAME = {
     "openrouter": "openrouter",
     "opencode-console": "opencode",
     "opencode-zen": "opencode",
+    "nvidia-build": "nvidia",
 }
 MAX_OBSERVATION_BYTES = 1_000_000
 

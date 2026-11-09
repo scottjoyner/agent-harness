@@ -223,3 +223,31 @@ account-limit GET was blocked by environment safety controls; the
 live account quota and HERDR inference gates remain HOLD. The
 original HERDR session tests, local free provider observations,
 and no-production-change boundaries are unaffected.
+
+## Afternoon: eight candidate pools, public catalogs, no account dispatch
+
+NVIDIA Build's first-party public GLM-5.3-Flash trial endpoint with exact
+API model ID \`z-ai/glm-5.3-flash\` was added as an **eighth candidate
+quota group**, explicitly classed development/trial only. Neither
+Destroyer, Xwing nor Lenovo had an NVIDIA entry in the OpenCode auth
+file inspected for this research; no provider-wide credential claim was
+made. Free development endpoints are not assumed permanent zero-rate
+production APIs.
+
+Destroyer performed one unauthenticated, read-only HTTPS GET to
+OpenCode's official public \`/inference/v1/models\` catalog.
+\`live_public_opencode_catalog.py\` uniquely found all four pinned
+Console free IDs out of 84 listed entries. Xwing \`opencode models\`
+also listed the exact identifiers for the pinned OpenRouter and four
+Console models plus \`opencode/big-pickle\`, but not the proposed
+NVIDIA provider model ID. These were model-listing checks only; none
+submitted an inference prompt or copied a credential.
+
+An intentional one-shot model-pin negative canary ran OpenCode in a
+disposable Bubblewrap namespace, with no network or credentials,
+explicit exact \`openrouter/liquid/lfm-3-1.7b:free\` model selection
+and synthetic \`Reply READY\` input. The process timed out after
+eight seconds without model text, and the temporary sandbox was
+discarded. This timeout is not a successful HERDR model request or
+provider consumption proof. All real API egress and billing gates
+remain HOLD.

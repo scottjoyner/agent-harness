@@ -28,7 +28,7 @@ def observed():
 class ReconcileTests(unittest.TestCase):
     def test_routing_is_never_admitted_from_local_history(self):
         out = reconcile(REGISTRY, observed())
-        self.assertEqual(out["quota_group_count"], 7)
+        self.assertEqual(out["quota_group_count"], 8)
         self.assertEqual(out["provider_requests_sent"], 0)
         self.assertFalse(out["agent_dispatch_authorized"])
         self.assertTrue(all(x["decision"] == "HOLD" for x in out["candidate_quota_groups"]))

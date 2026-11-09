@@ -13,7 +13,10 @@
     "9router/OmniRoute/Kilo aliases are aggregation, never independent upstream capacity.",
     "Do not use trial or production API keys, infer or enumerate model requests, or switch routes from this registry.",
     "Cloudflare's free daily Neuron allowance and Groq's Free account plan are NOT an exact permanent zero-text-token rate; never treat them as one.",
-    "A zero text-token rate does not establish zero bill for other modalities, extras, tool calls, or account auto-topups."
+    "A zero text-token rate does not establish zero bill for other modalities, extras, tool calls, or account auto-topups.",
+    "NVIDIA Build free development endpoints are trial/prototype capacity, not documented indefinite $0/token production capacity; never admit absent independent account and usage approval.",
+    "Models added inside OpenCode Console share the one OpenCode Console billing/quota product; do not treat model count as new independent provider quotas.",
+    "Mistral Labs models may be free of charge, but Mistral Free account mode does not grant API access; do not auto provision or call them."
   ],
   "candidates": [
     {
@@ -150,6 +153,49 @@
       "privacy": "may_train",
       "risk": "Zen is separate paid-balance product with auto-topup risk; never reuse Console free entitlement",
       "free_mechanism": "model_zero_text_price"
+    },
+    {
+      "product": "opencode-console",
+      "model_id": "mimo-v2.6-flash-free",
+      "kind": "client_restricted",
+      "client": "opencode",
+      "public_free_text": true,
+      "quota_pool": "opencode-console",
+      "primary_urls": [
+        "https://opencode.ai/docs/console/models/"
+      ],
+      "privacy": "feedback_collection_possible",
+      "risk": "Promotional free tier, feedback may be collected; Console Free chat is OpenCode-only; separate billing/account eligibility.",
+      "free_mechanism": "model_zero_text_price"
+    },
+    {
+      "product": "opencode-console",
+      "model_id": "longcat-2.5-free",
+      "kind": "client_restricted",
+      "client": "opencode",
+      "public_free_text": true,
+      "quota_pool": "opencode-console",
+      "primary_urls": [
+        "https://opencode.ai/docs/console/models/"
+      ],
+      "privacy": "zero_retention_documented",
+      "risk": "Promotional Free on OpenCode with published 100 requests/day; hosted in China and subject to residency/privacy approval.",
+      "free_mechanism": "model_zero_text_price"
+    },
+    {
+      "product": "nvidia-build",
+      "model_id": "z-ai/glm-5.3-flash",
+      "kind": "direct",
+      "client": "api",
+      "public_free_text": false,
+      "quota_pool": "nvidia-build-trial",
+      "primary_urls": [
+        "https://build.nvidia.com/z-ai/glm-5-3-flash/build"
+      ],
+      "privacy": "unverified",
+      "risk": "Prototype free development endpoint is account-key and eligibility limited, not a permanent $0 pricing guarantee; may have limits/terms; do not route production.",
+      "free_mechanism": "dev_trial_free_endpoint",
+      "free_allowance": "NVIDIA Build trial/free endpoint for development; separate NVIDIA Endpoints key, exact account quota and current terms unverified"
     },
     {
       "product": "xai-direct",

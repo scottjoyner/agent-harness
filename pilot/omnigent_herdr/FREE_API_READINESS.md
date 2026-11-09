@@ -460,3 +460,66 @@ account interface and verify privacy, key owner, network broker and
 provider-side zero-charge receipt. Then separately approve one
 exact-model synthetic request through HERDR's managed OpenCode
 agent. No such request is authorized by this research test.
+
+## November 9 afternoon: expanded free-model portfolio and NVIDIA trial
+
+The researched candidate registry now includes **seven ongoing or promotional
+free-use quota groups**, plus a separately classified **NVIDIA Build free
+development/trial endpoint**. NVIDIA is not counted as a published permanent
+$0 text-token rate or as a ready route. Exact API model
+\`z-ai/glm-5.3-flash\` is documented by NVIDIA's first-party model card:
+\`https://build.nvidia.com/z-ai/glm-5-3-flash/build\`.
+Official NVIDIA endpoints guidance confirms that a **separate NVIDIA
+Endpoints API key** is required:
+\`https://docs.nvidia.com/ai-workbench/reference/faq\`.
+
+The Console group now includes two additional specifically documented
+limited-time free models, \`mimo-v2.6-flash-free\` and
+\`longcat-2.5-free\`, alongside the existing DeepSeek and GLM free
+models. All four still share the **same** OpenCode Console product,
+not four new independent provider quotas. Per official Console model
+documentation, LongCat is hosted in China and has a published 100/day
+model limit; its privacy and residency requirements need explicit
+approval before sending real source code.
+
+\`live_public_opencode_catalog.py\` is a new anonymous, one-GET,
+redirect-denying, response-bounded exact-model-identity probe.
+It never reads account credentials, never generates model text and
+never confers dispatch rights. A live run from Destroyer returned
+HTTP 200 with **84 public catalog entries** and uniquely identified
+all four pinned Console free-model IDs. The public catalog does not
+supply independent per-account billing or Free model entitlement
+evidence. A read-only \`opencode models\` run on Xwing independently
+listed all four Console free-model IDs and both OpenRouter pinned
+\`:free\` IDs, plus \`opencode/big-pickle\`; it did **not** list
+\`nvidia/z-ai/glm-5.3-flash\`.
+
+The official references are:
+- https://opencode.ai/docs/console/models/
+- https://opencode.ai/docs/console/harnesses/
+- https://dev.opencode.ai/docs/zen/
+- https://build.nvidia.com/z-ai/glm-5-3-flash/build
+- https://docs.nvidia.com/ai-workbench/reference/faq
+- https://docs.mistral.ai/inference/model-lifecycle
+- https://docs.mistral.ai/admin/billing-usage/usage-limits
+
+Mistral Labs are documented as free of model charge but the Mistral
+Free account plan does not itself provide general API access without
+billing activation. Thus Mistral is **not** silently counted as a
+ready $0 API. Cerebras and other trial-only providers remain held
+without account-specific verified model and quota evidence.
+
+A separate intentionally network-denied, credentialless direct
+OpenCode command pinned to
+\`openrouter/liquid/lfm-3-1.7b:free\` on Destroyer hit its eight-second
+deadline and was terminated with no generated model text. This is a
+controlled negative witness only. It does **not** show successful
+HERDR model inference, and it supplies no proof of account quota.
+
+Operational priority is unchanged: first independently verify exact
+OpenRouter \`:free\` account usage limits, secret custody, a one-request
+model allowlist, per-workload identity, privacy and provider-side
+billing receipts, then authorize one controlled HERDR-managed agent
+request. Expand to Console, Groq, Gemini, Cohere, Cloudflare and the
+NVIDIA trial only when each distinct product and quota is proven safe.
+Never promote a mere catalog listing to account permission.

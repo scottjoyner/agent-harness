@@ -22,7 +22,7 @@ MAX_GROUPS = 512
 MAX_VM_OPS = 12_000_000
 ALLOWED_AUTH_PRODUCTS = (
     "openrouter", "opencode", "cohere", "groq", "google",
-    "google-vertex", "cloudflare", "xai", "mistral", "cerebras",
+    "google-vertex", "cloudflare", "xai", "mistral", "cerebras", "nvidia",
 )
 
 

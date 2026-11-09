@@ -24,6 +24,8 @@ class FreeAPIReadinessTests(unittest.TestCase):
         self.assertEqual(len(out["published_zero_text_rate_groups"]), 5)
         self.assertEqual(out["free_account_plan_groups"], ["groq-free-plan"])
         self.assertEqual(out["daily_free_allowance_groups"], ["cloudflare-workers-ai-neurons"])
+        self.assertEqual(out["development_trial_endpoint_groups"], ["nvidia-build-trial"])
+        self.assertNotIn("nvidia-build-trial", out["public_free_candidate_quota_groups"])
         self.assertEqual(out["account_entitlement_proven_free_groups"], [])
         self.assertEqual(out["independently_confirmed_herdr_active_groups"], [])
         self.assertEqual(out["unverified_products"], ["xai-direct"])
@@ -68,6 +70,18 @@ class FreeAPIReadinessTests(unittest.TestCase):
         cf["public_free_text"] = True
         with self.assertRaises(ValueError):
             validate_registry(damaged)
+
+    def test_nvidia_trial_is_not_permanent_zero_price(self):
+        row = next(x for x in validate_registry(REGISTRY) if x["product"] == "nvidia-build")
+        self.assertEqual(row["model_id"], "z-ai/glm-5.3-flash")
+        self.assertEqual(row["free_mechanism"], "dev_trial_free_endpoint")
+        self.assertFalse(row["public_free_text"])
+        self.assertTrue(row["free_allowance"])
+
+    def test_console_extra_models_share_quota_pool(self):
+        rows = [r for r in validate_registry(REGISTRY) if r["product"] == "opencode-console"]
+        self.assertGreaterEqual(len(rows), 4)
+        self.assertEqual({r["quota_pool"] for r in rows}, {"opencode-console"})
 
     def test_groq_free_plan_is_not_published_zero_model_price(self):
         row = next(x for x in validate_registry(REGISTRY) if x["product"] == "groq-direct")

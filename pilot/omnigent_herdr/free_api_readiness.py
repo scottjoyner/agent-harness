@@ -12,7 +12,7 @@ KINDS = frozenset({"direct", "client_restricted", "aggregator", "unverified"})
 STATUSES = frozenset({"attempted", "succeeded", "failed", "rate_limited"})
 FREE_MECHANISMS = frozenset({
     "model_zero_text_price", "account_free_plan", "daily_free_allowance",
-    "no_independent_capacity", "unverified",
+    "dev_trial_free_endpoint", "no_independent_capacity", "unverified",
 })
 MAX_RECEIPT_BYTES = 2 * 1024 * 1024
 OFFICIAL_HOSTS = {
@@ -24,6 +24,7 @@ OFFICIAL_HOSTS = {
     "opencode-console": "opencode.ai",
     "opencode-zen": "dev.opencode.ai",
     "xai-direct": "docs.x.ai",
+    "nvidia-build": "build.nvidia.com",
     "9router": "github.com",
     "omniroute": "github.com",
     "kilo": "kilo.ai",
@@ -61,19 +62,22 @@ def validate_registry(registry: dict) -> list[dict]:
         if kind in {"aggregator", "unverified"} and row.get("public_free_text") is not False:
             raise ValueError("Unverified or aggregator product cannot claim independent free rate")
         if kind in {"direct", "client_restricted"} and mechanism not in {
-            "model_zero_text_price", "account_free_plan", "daily_free_allowance"
+            "model_zero_text_price", "account_free_plan", "daily_free_allowance",
+            "dev_trial_free_endpoint",
         }:
             raise ValueError("Free-use candidate lacks supported free mechanism")
         if (row.get("public_free_text") is not
                 (mechanism == "model_zero_text_price")):
             raise ValueError("Published zero text price incorrectly classified")
-        if mechanism in {"account_free_plan", "daily_free_allowance"}:
+        if mechanism in {"account_free_plan", "daily_free_allowance", "dev_trial_free_endpoint"}:
             if not isinstance(row.get("free_allowance"), str) or not row["free_allowance"].strip():
                 raise ValueError("Missing account-plan or daily-allowance limit")
         if mechanism == "daily_free_allowance" and product != "cloudflare-workers-ai":
             raise ValueError("Daily Neuron allocation applies only to scoped Cloudflare entry")
         if mechanism == "account_free_plan" and product != "groq-direct":
             raise ValueError("Groq account free plan is not transferable")
+        if mechanism == "dev_trial_free_endpoint" and product != "nvidia-build":
+            raise ValueError("NVIDIA development trial is not transferable")
         if kind == "client_restricted" and (product != "opencode-console" or row.get("client") != "opencode"):
             raise ValueError("Console free use must be through OpenCode client")
         if product == "opencode-console" and kind == "direct":
@@ -201,6 +205,10 @@ def report(registry: dict, receipts: list[dict] | None = None) -> dict:
         r["quota_pool"] for r in rows
         if r["free_mechanism"] == "daily_free_allowance"
     })
+    dev_trial_pools = sorted({
+        r["quota_pool"] for r in rows
+        if r["free_mechanism"] == "dev_trial_free_endpoint"
+    })
     unknown_products = sorted(r["product"] for r in rows if r["kind"] == "unverified")
     aggregator_products = sorted(r["product"] for r in rows if r["kind"] == "aggregator")
     return {
@@ -217,6 +225,7 @@ def report(registry: dict, receipts: list[dict] | None = None) -> dict:
         "published_zero_text_rate_groups": zero_price_pools,
         "free_account_plan_groups": free_plan_pools,
         "daily_free_allowance_groups": allowance_pools,
+        "development_trial_endpoint_groups": dev_trial_pools,
         "account_entitlement_proven_free_groups": [],
         "independently_confirmed_herdr_active_groups": [],
         "unverified_products": unknown_products,
