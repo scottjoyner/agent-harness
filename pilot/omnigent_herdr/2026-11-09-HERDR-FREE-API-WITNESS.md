@@ -152,3 +152,22 @@ This is **actual HERDR executable startup**, not an agent session,
 user task, model inference, account-qualified free entitlement, or
 production permission. The user HOME, system services, AppArmor,
 provider credentials, schedules and running router were untouched.
+
+## Read-only Xwing OpenCode attribution discovery
+
+A one-shot immutable SQLite metadata audit over Xwing's existing
+OpenCode legacy \`session\` table identified free-labelled client
+model use, but no HERDR/Omnigent session name markers in that legacy
+table. The present OpenCode auth file had provider entries for Google
+and OpenRouter; that proves neither account entitlement nor zero bills.
+No raw prompts, session titles, secrets, credentials or personal
+project paths were copied into this repository.
+
+Two new offline-only source files
+\`opencode_local_usage_audit.py\` and
+\`reconcile_client_free_evidence.py\` preserve the distinction between
+local client activity, configured provider entries, exact product IDs,
+HERDR agent session attribution and external billing. In particular,
+the OpenCode provider label alone cannot resolve Console vs Zen, and
+a missing provider's auth-file entry is not evidence the whole fleet
+lacks credentials. All operational routing gates remain HOLD.

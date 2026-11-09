@@ -281,3 +281,52 @@ Official links:
 - https://docs.mistral.ai/inference/model-lifecycle
 - https://inference-docs.cerebras.ai/support/pricing
 - https://docs.nvidia.com/skills/skillevaluator/quickstart
+
+## Actual Xwing OpenCode client evidence (sanitized, 2026-11-09)
+
+\`opencode_local_usage_audit.py\` now offers a **read-only, immutable**
+SQLite observer for the already present local OpenCode \`session\` table.
+It restricts results to free-labelled OpenRouter and OpenCode model IDs
+(with bounded JSON model identity parsing), aggregates session counts,
+locally reported token counts and local cost fields, and counts
+HERDR/Omnigent **name markers** via SQL without exporting title,
+directory, prompt, session ID, auth tokens, or file contents.
+\`--auth-json\` optionally exposes only fixed provider-name booleans,
+never keys or values. It neither logs into an account nor sends an API
+request. If the DB is live, immutable SQLite may omit recent WAL rows;
+legacy session history is not a full or authoritative billing ledger.
+
+\`reconcile_client_free_evidence.py\` joins the sanitized observation
+to the seven quota-group candidate registry. It reports whether the
+inspected OpenCode auth file has an entry for an expected vendor, and
+related session totals only where the observer actually scanned the
+client provider label. **It never infers live usage for unscanned
+providers.** The \`opencode\` providerID does not identify Console vs
+Zen; related sessions are not assigned to either exact product/model.
+Provider zero billing, account free entitlement, and HERDR dispatch
+remain unverified/HOLD even with extensive session history.
+
+Safe local usage:
+
+\`\`\`bash
+python3 -B pilot/omnigent_herdr/opencode_local_usage_audit.py \\
+  --sqlite /path/to/opencode.db --auth-json /path/to/auth.json \\
+  | python3 -B pilot/omnigent_herdr/reconcile_client_free_evidence.py \\
+      --observation -
+\`\`\`
+
+The source was streamed over established SSH to Xwing and inspected
+its local OpenCode session DB in place; credentials and raw sessions
+never left the node. This is historical **client** evidence, not a new
+model generation, active agent or HERDR integration. No findings from
+this method are eligible for the six-hour watch's externally new alert
+gate, and no cadence or service configuration was modified.
+
+Engineering next action: first connect an **approved** HERDR session to
+an isolated OpenCode worker with a verified per-product free rate,
+credential custodian, safe egress broker and independently witnessed
+session/model/billing chain. Prefer Xwing's existing client path where
+its host sandbox can be independently qualified. Other providers
+(Cohere/Groq/Cloudflare) require account-specific free plan/credit
+verification and credential custody. Do not infer no credentials from
+absence of an entry in *one* OpenCode authentication file.
