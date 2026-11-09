@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Synthetic-only tests; never call network or providers."""
+import copy
+import json
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE))
+from free_api_readiness import validate_registry, report
+
+REGISTRY = json.loads((HERE / "free_api_candidates.json").read_text(encoding="utf-8"))
+
+
+class FreeAPIReadinessTests(unittest.TestCase):
+    def test_baseline_never_admits(self):
+        out = report(REGISTRY)
+        self.assertEqual(out["decision"], "HOLD")
+        self.assertFalse(out["agent_dispatch_authorized"])
+        self.assertFalse(out["independent_inference_verified"])
+        self.assertEqual(out["provider_requests_sent"], 0)
+        self.assertTrue(all(c["decision"] == "HOLD" for c in out["candidates"]))
+
+    def test_console_and_zen_are_distinct(self):
+        rows = validate_registry(REGISTRY)
+        self.assertNotEqual(
+            next(r["quota_pool"] for r in rows if r["product"] == "opencode-console"),
+            next(r["quota_pool"] for r in rows if r["product"] == "opencode-zen")
+        )
+
+    def test_openrouter_models_share_physical_quota(self):
+        out = report(REGISTRY)
+        rows = [x for x in out["candidates"] if x["product"] == "openrouter"]
+        self.assertGreaterEqual(len(rows), 2)
+        self.assertEqual(len(set(x["quota_pool"] for x in rows)), 1)
+
+    def test_aggregators_never_claim_independent_free_capacity(self):
+        rows = validate_registry(REGISTRY)
+        self.assertTrue(all(not r["public_free_text"] for r in rows if r["kind"] == "aggregator"))
+
+    def test_rate_card_wrong_domain_rejected(self):
+        damaged = copy.deepcopy(REGISTRY)
+        damaged["candidates"][0]["primary_urls"] = ["https://wrong.example.com/free"]
+        with self.assertRaises(ValueError):
+            validate_registry(damaged)
+
+    def test_invalid_paid_fallback_rejected(self):
+        damaged = copy.deepcopy(REGISTRY)
+        damaged["allow_paid_fallback"] = True
+        with self.assertRaises(ValueError):
+            validate_registry(damaged)
+
+    def test_console_free_external_api_rejected(self):
+        damaged = copy.deepcopy(REGISTRY)
+        row = next(r for r in damaged["candidates"] if r["product"] == "opencode-console")
+        row["kind"] = "direct"
+        row["client"] = "api"
+        with self.assertRaises(ValueError):
+            validate_registry(damaged)
+
+    def test_dynamic_alias_rejected(self):
+        damaged = copy.deepcopy(REGISTRY)
+        row = next(r for r in damaged["candidates"] if r["product"] == "openrouter")
+        row["model_id"] = "openrouter/free"
+        with self.assertRaises(ValueError):
+            validate_registry(damaged)
+
+    def test_repeated_products_are_not_duplicate_exact_ids(self):
+        damaged = copy.deepcopy(REGISTRY)
+        damaged["candidates"].append(copy.deepcopy(damaged["candidates"][0]))
+        with self.assertRaises(ValueError):
+            validate_registry(damaged)
+
+    def test_spoofed_usage_claims_do_not_raise_admission(self):
+        out = report(REGISTRY, [
+            {"product": "cohere-direct", "model_id": "north-mini-code-1.0", "status": "succeeded",
+             "provider_witness": "UNTRUSTED_STRING", "charged_usd": 0},
+            {"product": "openrouter", "model_id": "openrouter/free", "status": "succeeded"},
+        ])
+        model = next(x for x in out["candidates"] if x["product"] == "cohere-direct")
+        self.assertEqual(model["claimed_successes"], 1)
+        self.assertFalse(model["independent_inference_verified"])
+        self.assertFalse(model["account_free_entitlement_verified"])
+        self.assertEqual(out["rejected_claims"], 1)
+        self.assertEqual(out["verified_free_account_quota_pools"], 0)
+
+    def test_aggregator_success_cannot_count_as_api_capacity(self):
+        out = report(REGISTRY, [{"product": "kilo", "model_id": "kilo/kilo-auto/free",
+                                 "status": "succeeded", "charged_usd": 0}])
+        self.assertEqual(out["rejected_claims"], 1)
+        self.assertEqual(out["candidates"][-1]["claimed_successes"], 0)
+
+    def test_console_requires_client_identity_for_claim(self):
+        out = report(REGISTRY, [{"product": "opencode-console", "model_id": "deepseek-v4.1-flash-free",
+                                 "client": "external-harness", "status": "succeeded"}])
+        self.assertEqual(out["rejected_claims"], 1)
+
+    def test_positive_charge_claim_never_admits(self):
+        out = report(REGISTRY, [{"product": "cohere-direct", "model_id": "north-mini-code-1.0",
+                                 "status": "succeeded", "charged_usd": 1}])
+        self.assertEqual(out["positive_charge_claims_need_independent_review"], 1)
+        self.assertEqual(out["decision"], "HOLD")
+
+    def test_missing_fresh_rate_rejected(self):
+        damaged = copy.deepcopy(REGISTRY)
+        damaged["candidates"][0]["public_free_text"] = False
+        with self.assertRaises(ValueError):
+            validate_registry(damaged)
+
+
+if __name__ == "__main__":
+    unittest.main()

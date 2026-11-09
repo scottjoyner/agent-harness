@@ -1,0 +1,194 @@
+{
+  "schema": 1,
+  "purpose": "research-only free-text API candidates for HERDR; not dispatch, admission, or notification authority",
+  "default_decision": "HOLD",
+  "allow_paid_fallback": false,
+  "allow_auto_topup": false,
+  "agent_dispatch_authorized": false,
+  "independent_usage_custody_verified": false,
+  "rules": [
+    "Product and exact model IDs are scoped; Console and Zen are separate.",
+    "Published Free text rates are not proof of account entitlement, quota, other modalities, privacy, or billing controls.",
+    "OpenCode Console free chat models require the OpenCode client; external harness calls are forbidden.",
+    "9router/OmniRoute/Kilo aliases are aggregation, never independent upstream capacity.",
+    "Do not use trial or production API keys, infer or enumerate model requests, or switch routes from this registry."
+  ],
+  "candidates": [
+    {
+      "product": "cohere-direct",
+      "model_id": "north-mini-code-1.0",
+      "kind": "direct",
+      "client": "api",
+      "public_free_text": true,
+      "quota_pool": "cohere-direct-trial",
+      "primary_urls": [
+        "https://docs.cohere.com/docs/north-mini-code-1.0",
+        "https://docs.cohere.com/v1/docs/rate-limits"
+      ],
+      "privacy": "unverified",
+      "risk": "Free until rate limits; trial key versus paid production mode must be verified"
+    },
+    {
+      "product": "groq-direct",
+      "model_id": "openai/gpt-oss-120b",
+      "kind": "direct",
+      "client": "api",
+      "public_free_text": true,
+      "quota_pool": "groq-free-plan",
+      "primary_urls": [
+        "https://console.groq.com/docs/rate-limits",
+        "https://console.groq.com/docs/billing-faqs"
+      ],
+      "privacy": "unverified",
+      "risk": "Free-plan enrollment must be verified; Developer tier is billed"
+    },
+    {
+      "product": "gemini-direct",
+      "model_id": "gemini-3.1-flash-lite",
+      "kind": "direct",
+      "client": "api",
+      "public_free_text": true,
+      "quota_pool": "gemini-project-free-tier",
+      "primary_urls": [
+        "https://ai.google.dev/gemini-api/docs/pricing"
+      ],
+      "privacy": "may_train",
+      "risk": "Free-tier content may improve Google products; avoid confidential prompts"
+    },
+    {
+      "product": "cloudflare-workers-ai",
+      "model_id": "@cf/zai-org/glm-4.7-flash",
+      "kind": "direct",
+      "client": "api",
+      "public_free_text": true,
+      "quota_pool": "cloudflare-workers-ai-neurons",
+      "primary_urls": [
+        "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+        "https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/"
+      ],
+      "privacy": "unverified",
+      "risk": "Free-plan daily neuron allocation, not every model covered; account plan unverified"
+    },
+    {
+      "product": "openrouter",
+      "model_id": "liquid/lfm-3-1.7b:free",
+      "kind": "direct",
+      "client": "api",
+      "public_free_text": true,
+      "quota_pool": "openrouter-account-free",
+      "primary_urls": [
+        "https://openrouter.ai/liquid/lfm-3-1.7b%3Afree/",
+        "https://openrouter.ai/collections/free-models"
+      ],
+      "privacy": "may_train",
+      "risk": "Liquid prompts and outputs may be retained for model training; daily cap shared"
+    },
+    {
+      "product": "openrouter",
+      "model_id": "google/gemma-4-26b-a4b-it:free",
+      "kind": "direct",
+      "client": "api",
+      "public_free_text": true,
+      "quota_pool": "openrouter-account-free",
+      "primary_urls": [
+        "https://openrouter.ai/google/gemma-4-26b-a4b-it%3Afree",
+        "https://openrouter.ai/collections/free-models"
+      ],
+      "privacy": "unverified",
+      "risk": "Shared OpenRouter free quota; account entitlements unverified"
+    },
+    {
+      "product": "opencode-console",
+      "model_id": "deepseek-v4.1-flash-free",
+      "kind": "client_restricted",
+      "client": "opencode",
+      "public_free_text": true,
+      "quota_pool": "opencode-console",
+      "primary_urls": [
+        "https://opencode.ai/docs/console/models/",
+        "https://opencode.ai/docs/console/harnesses/"
+      ],
+      "privacy": "zero_retention_documented",
+      "risk": "Only OpenCode client free-tier; billing and automatic reload account settings unverified"
+    },
+    {
+      "product": "opencode-console",
+      "model_id": "glm-5.3-flash-free",
+      "kind": "client_restricted",
+      "client": "opencode",
+      "public_free_text": true,
+      "quota_pool": "opencode-console",
+      "primary_urls": [
+        "https://opencode.ai/docs/console/models/",
+        "https://opencode.ai/docs/console/harnesses/"
+      ],
+      "privacy": "zero_retention_documented",
+      "risk": "Only OpenCode client free-tier; account entitlement and auto reload unverified"
+    },
+    {
+      "product": "opencode-zen",
+      "model_id": "big-pickle",
+      "kind": "direct",
+      "client": "api",
+      "public_free_text": true,
+      "quota_pool": "opencode-zen",
+      "primary_urls": [
+        "https://dev.opencode.ai/docs/zen/"
+      ],
+      "privacy": "may_train",
+      "risk": "Zen is separate paid-balance product with auto-topup risk; never reuse Console free entitlement"
+    },
+    {
+      "product": "xai-direct",
+      "model_id": null,
+      "kind": "unverified",
+      "client": "api",
+      "public_free_text": false,
+      "quota_pool": "xai-direct",
+      "primary_urls": [
+        "https://docs.x.ai/developers/rate-limits"
+      ],
+      "privacy": "unverified",
+      "risk": "No current ongoing zero-price text API entitlement proven; HOLD"
+    },
+    {
+      "product": "9router",
+      "model_id": null,
+      "kind": "aggregator",
+      "client": "gateway",
+      "public_free_text": false,
+      "quota_pool": null,
+      "primary_urls": [
+        "https://github.com/decolua/9router/blob/master/gitbook/content/en/faq.md"
+      ],
+      "privacy": "depends_on_upstream",
+      "risk": "Alias and failover do not create a new physical upstream quota"
+    },
+    {
+      "product": "omniroute",
+      "model_id": null,
+      "kind": "aggregator",
+      "client": "gateway",
+      "public_free_text": false,
+      "quota_pool": null,
+      "primary_urls": [
+        "https://github.com/carreirajuan/omniroute"
+      ],
+      "privacy": "depends_on_upstream",
+      "risk": "Aggregation and shared physical quota; no independent capacity"
+    },
+    {
+      "product": "kilo",
+      "model_id": "kilo/kilo-auto/free",
+      "kind": "aggregator",
+      "client": "kilo",
+      "public_free_text": false,
+      "quota_pool": null,
+      "primary_urls": [
+        "https://kilo.ai/"
+      ],
+      "privacy": "depends_on_upstream",
+      "risk": "Free alias insufficient to establish underlying exact zero-cost model or shared quota"
+    }
+  ]
+}
