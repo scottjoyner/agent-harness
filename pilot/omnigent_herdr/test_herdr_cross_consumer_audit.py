@@ -98,6 +98,20 @@ class CrossConsumerTests(unittest.TestCase):
                 with self.assertRaises(audit.Hold):
                     audit.load_router_events(self.path,now=NOW)
 
+    def test_terminal_receipt_requires_preceding_start_and_valid_status(self):
+        cases = (
+            [fixture("model-attempt"), fixture("model-attempt-start")],
+            [fixture("model-attempt-start", timestamp="2026-11-09T20:59:00Z"),
+             fixture("model-attempt", timestamp="2026-11-09T20:58:00Z")],
+            [fixture("model-attempt-start"), fixture("model-attempt", status="pending")],
+            [fixture("model-attempt-start"), fixture("model-attempt", status=None)],
+        )
+        for rows in cases:
+            with self.subTest(rows=rows):
+                self.write(rows)
+                with self.assertRaises(audit.Hold):
+                    audit.load_router_events(self.path, now=NOW)
+
     def test_malformed_json_or_torn_record_blocks(self):
         self.path.write_bytes(b'{"kind":"model-attempt-start", "kind":"model-attempt-start"}\n')
         self.path.chmod(0o600)

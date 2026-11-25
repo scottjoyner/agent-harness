@@ -95,7 +95,14 @@ def load_router_events(path: Path, *, now: dt.datetime) -> dict:
             else:
                 if key in finished:
                     raise Hold("Duplicate model-attempt result")
-                finished[key] = (instant, row.get("status") == "success")
+                if key not in started:
+                    raise Hold("Result precedes observed provider start")
+                if instant < started[key]:
+                    raise Hold("Provider result timestamp precedes start")
+                status = row.get("status")
+                if not isinstance(status, str) or status not in STATES:
+                    raise Hold("Unknown provider terminal status")
+                finished[key] = (instant, status == "success")
     # Count starts, not successful completions, so an interrupted request
     # cannot appear to consume zero quota.
     if set(finished) - set(started):
