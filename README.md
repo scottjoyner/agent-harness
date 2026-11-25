@@ -63,12 +63,39 @@ python3 synergistic_harness.py --interactive
 python3 router.py health
 ```
 
+### Packaged CLI
+Install the package or run it from the source tree:
+
+```bash
+python -m pip install -e .
+agent-harness --help
+python -m agent_harness --help
+```
+
+Basic workflows:
+
+```bash
+agent-harness health --endpoint http://127.0.0.1:1234/v1
+agent-harness route "List files and summarize the result"
+agent-harness run "Create hello.txt containing hello" \
+  --adapter minicpm5 --endpoint http://127.0.0.1:1235/v1 \
+  --model MiniCPM5-2B
+agent-harness benchmark tasks.json --adapter minicpm5 \
+  --output-dir runs
+```
+
+`health`, `route`, and `run` emit JSON by default. `run` accepts repeatable `--check` JSON objects or a `--checks-file`; use `--output` to persist a task result. `benchmark` accepts a JSON/JSONL task file or directory and can persist the full run with `--output-dir`. Endpoint keys can be supplied with `--api-key` or an environment variable via `--api-key-env`.
+
 ### As a Library
 ```python
-from synergistic_harness import run_task
+from agent_harness import VectorRouter, create_adapter, default_candidates
 
-result = run_task("Check system memory usage")
-print(result['results'])
+router = VectorRouter(default_candidates())
+decision = router.route("List files in the workspace")
+adapter = create_adapter("minicpm5", endpoint="http://127.0.0.1:1235/v1", model="MiniCPM5-2B")
+result = adapter.harness().run("List files in the workspace")
+adapter.close()
+print(decision.selected.name, result.success)
 ```
 
 ## Performance

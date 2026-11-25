@@ -44,15 +44,32 @@
 
 ---
 
+## v1.2.0 - Package and CLI (2026-09-11)
+
+### Packaging
+- Added `pyproject.toml` metadata and the `agent-harness` console script.
+- Added `python -m agent_harness` entry point and package version exports.
+
+### CLI
+- Added `health` checks for OpenAI-compatible endpoints.
+- Added `route` decisions using the existing vector router and candidates.
+- Added `run` for single-prompt adapter execution and result JSON output.
+- Added `benchmark` for JSON/JSONL task suites with optional run persistence.
+
+### Public API
+- Exported harness, routing, orchestration, runner, adapter factory, and parser helpers from the package root and `agent_harness.harnesses`.
+
+---
+
 ## Roadmap
 
-### v1.2.0 (Planned)
+### v1.3.0 (Planned)
 - [ ] Multi-turn conversation support
 - [ ] Conversation history sharing
 - [ ] Dynamic load balancing
 - [ ] Memory optimization
 
-### v1.3.0 (Planned)
+### v1.4.0 (Planned)
 - [ ] Task-specific LoRAs
 - [ ] Automatic fine-tuning from traces
 - [ ] Fleet distribution

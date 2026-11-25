@@ -1,5 +1,16 @@
 # Agent Harness Changelog
 
+## Version 1.2.0 (2026-09-11)
+
+### Packaging and CLI
+- Added `pyproject.toml` with the `agent-harness = agent_harness.cli:main` console script.
+- Added `python -m agent_harness` support.
+- Added `health`, `route`, `run`, and `benchmark` workflows using the existing client, router, adapter, harness, and benchmark APIs.
+- Exported package-root and `agent_harness.harnesses` APIs for adapters, routing, orchestration, runners, and harness helpers.
+- Documented installation, CLI commands, and library usage.
+
+---
+
 ## Version 1.0.0 (2026-09-11)
 
 ### Initial Release
