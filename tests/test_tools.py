@@ -1,0 +1,109 @@
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from agent_harness.tools import Sandbox
+
+
+class SandboxTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.sandbox = Sandbox(self.root)
+
+    def tearDown(self) -> None:
+        self.temporary.cleanup()
+
+    def test_paths_are_confined_for_relative_absolute_and_symlink_values(self) -> None:
+        outside = Path(tempfile.mkdtemp(prefix="outside-sandbox-", dir=self.root.parent))
+        secret = outside / "secret.txt"
+        secret.write_text("secret")
+        self.addCleanup(lambda: shutil.rmtree(outside, ignore_errors=True))
+
+        self.assertEqual(
+            self.sandbox.write("../outside-sandbox/escape.txt", "no").error,
+            "path escapes sandbox: ../outside-sandbox/escape.txt",
+        )
+        self.assertIn(
+            "path escapes sandbox",
+            self.sandbox.read(str(secret)).error,
+        )
+
+        link = self.root / "link"
+        link.symlink_to(outside, target_is_directory=True)
+        self.assertIn(
+            "path escapes sandbox",
+            self.sandbox.read("link/secret.txt").error,
+        )
+
+        self.sandbox.write("nested/file.txt", "inside")
+        self.assertEqual(self.sandbox.read("nested/file.txt").output, "inside")
+        self.assertFalse((outside / "escape.txt").exists())
+
+    def test_tool_aliases_and_required_arguments(self) -> None:
+        self.assertEqual(
+            self.sandbox.execute("write_file", {"path": "alias.txt", "content": "needle"}).error,
+            "",
+        )
+        self.assertEqual(self.sandbox.execute("read_file", {"filePath": "alias.txt"}).output, "needle")
+        self.assertIn("alias", self.sandbox.execute("search_files", {"pattern": "alias"}).output)
+        self.assertEqual(self.sandbox.execute("terminal", {"command": "printf aliased"}).output, "aliased")
+        self.assertEqual(
+            self.sandbox.execute("bash", {}).error,
+            "missing required argument: command",
+        )
+        self.assertIn("unknown tool", self.sandbox.execute("mystery", {}).error)
+
+    def test_network_commands_are_blocked_by_default(self) -> None:
+        result = self.sandbox.execute("bash", {"command": "curl example.invalid"})
+
+        self.assertEqual(result.error, "blocked command: network command")
+
+    def test_app_alias_maps_to_task_root(self) -> None:
+        task_env = Path(tempfile.mkdtemp(prefix="task-env-"))
+        self.addCleanup(lambda: shutil.rmtree(task_env, ignore_errors=True))
+        (task_env / "data").mkdir(parents=True)
+        (task_env / "data" / "file.txt").write_text("task content")
+
+        sandbox = Sandbox(self.root, task_root=task_env)
+
+        self.assertEqual(sandbox.read("/app/data/file.txt").output, "task content")
+        sandbox.write("/app/output.txt", "hello")
+        self.assertEqual(sandbox.read("/app/output.txt").output, "hello")
+
+    def test_set_task_root_resolves_app_subdirectory(self) -> None:
+        env = Path(tempfile.mkdtemp(prefix="task-env-nested-"))
+        self.addCleanup(lambda: shutil.rmtree(env, ignore_errors=True))
+        (env / "app" / "data").mkdir(parents=True)
+        (env / "app" / "data" / "file.txt").write_text("nested")
+
+        sandbox = Sandbox(self.root)
+        sandbox.set_task_root(env)
+
+        self.assertEqual(sandbox.read("/app/data/file.txt").output, "nested")
+
+    def test_app_alias_remains_confined_to_task_root(self) -> None:
+        task_env = Path(tempfile.mkdtemp(prefix="task-env-confined-"))
+        self.addCleanup(lambda: shutil.rmtree(task_env, ignore_errors=True))
+        (task_env / "file.txt").write_text("safe")
+
+        outside = Path(tempfile.mkdtemp(prefix="outside-", dir=self.root.parent))
+        self.addCleanup(lambda: shutil.rmtree(outside, ignore_errors=True))
+        (outside / "secret.txt").write_text("secret")
+
+        sandbox = Sandbox(self.root, task_root=task_env)
+
+        self.assertEqual(sandbox.read("/app/file.txt").output, "safe")
+        result = sandbox.read("/app/../outside/secret.txt")
+        self.assertEqual(result.error, "path escapes sandbox: /app/../outside/secret.txt")
+
+    def test_workspace_alias_maps_to_sandbox_root(self) -> None:
+        sandbox = Sandbox(self.root, task_root=self.root)
+        sandbox.write("/workspace/notes.txt", "workspace file")
+        self.assertEqual(sandbox.read("notes.txt").output, "workspace file")
+        self.assertEqual(sandbox.read("/workspace/notes.txt").output, "workspace file")
+
+
+if __name__ == "__main__":
+    unittest.main()
