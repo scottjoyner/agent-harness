@@ -61,8 +61,7 @@ class SandboxTests(unittest.TestCase):
         self.assertEqual(result.error, "blocked command: network command")
 
     def test_app_alias_maps_to_task_root(self) -> None:
-        task_env = Path(tempfile.mkdtemp(prefix="task-env-"))
-        self.addCleanup(lambda: shutil.rmtree(task_env, ignore_errors=True))
+        task_env = self.root / "task-env"
         (task_env / "data").mkdir(parents=True)
         (task_env / "data" / "file.txt").write_text("task content")
 
@@ -73,8 +72,7 @@ class SandboxTests(unittest.TestCase):
         self.assertEqual(sandbox.read("/app/output.txt").output, "hello")
 
     def test_set_task_root_resolves_app_subdirectory(self) -> None:
-        env = Path(tempfile.mkdtemp(prefix="task-env-nested-"))
-        self.addCleanup(lambda: shutil.rmtree(env, ignore_errors=True))
+        env = self.root / "task-env-nested"
         (env / "app" / "data").mkdir(parents=True)
         (env / "app" / "data" / "file.txt").write_text("nested")
 
@@ -84,19 +82,21 @@ class SandboxTests(unittest.TestCase):
         self.assertEqual(sandbox.read("/app/data/file.txt").output, "nested")
 
     def test_app_alias_remains_confined_to_task_root(self) -> None:
-        task_env = Path(tempfile.mkdtemp(prefix="task-env-confined-"))
-        self.addCleanup(lambda: shutil.rmtree(task_env, ignore_errors=True))
+        task_env = self.root / "task-env-confined"
+        task_env.mkdir(parents=True)
         (task_env / "file.txt").write_text("safe")
 
-        outside = Path(tempfile.mkdtemp(prefix="outside-", dir=self.root.parent))
+        outside = self.root.parent / "outside-confined"
+        outside.mkdir(parents=True, exist_ok=True)
         self.addCleanup(lambda: shutil.rmtree(outside, ignore_errors=True))
         (outside / "secret.txt").write_text("secret")
 
         sandbox = Sandbox(self.root, task_root=task_env)
 
         self.assertEqual(sandbox.read("/app/file.txt").output, "safe")
-        result = sandbox.read("/app/../outside/secret.txt")
-        self.assertEqual(result.error, "path escapes sandbox: /app/../outside/secret.txt")
+        escape = f"/app/../../{outside.name}/secret.txt"
+        result = sandbox.read(escape)
+        self.assertEqual(result.error, f"path escapes sandbox: {escape}")
 
     def test_workspace_alias_maps_to_sandbox_root(self) -> None:
         sandbox = Sandbox(self.root, task_root=self.root)
