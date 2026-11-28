@@ -64,6 +64,14 @@
 ## Roadmap
 
 ### v1.3.0 (Planned)
+- [ ] KV Cache Sharing Optimization
+  - Token streaming bridge between models
+  - KV cache pre-processor
+  - Synergy-aware scheduler
+  - Target: 83% prompt processing reduction
+- [ ] Baremetal benchmark suite (20 tasks)
+- [ ] Fix model response parsing
+- [ ] Improve command extraction
 - [ ] Multi-turn conversation support
 - [ ] Conversation history sharing
 - [ ] Dynamic load balancing
@@ -80,6 +88,8 @@
 - [ ] Self-improvement loop
 - [ ] Specialized model routing
 - [ ] Real-time adaptation
+- [ ] Hardware-accelerated KV cache
+- [ ] Distributed KV cache pool
 
 ---
 

@@ -1,5 +1,44 @@
 # Synergistic Agent Harness
 
+<!-- repo-entrypoint-guide:start -->
+## Repository guide
+
+**Where to start:** For current real-task benchmarking, use [`docs/REAL-TASK-BENCHMARK.md`](docs/REAL-TASK-BENCHMARK.md) and [`docs/HARNESS-REGISTRY.md`](docs/HARNESS-REGISTRY.md); use [`EVIDENCE-PROVENANCE.md`](EVIDENCE-PROVENANCE.md) to distinguish legacy results from current evidence. The dual-model instructions below describe the earlier harness.
+
+**Safe first check:** `python3 realtime_bench.py validate` validates benchmark definitions without requiring a model endpoint. An isolated test or green local check does not establish production deployment readiness.
+
+### Find your way
+
+- [Overview](#overview)
+- [Architecture](#architecture)
+- [Model Roles](#model-roles)
+- [Usage](#usage)
+- [Memory Usage](#memory-usage)
+<!-- repo-entrypoint-guide:end -->
+
+
+> **New in this branch: the real-task benchmark harness.**
+>
+> The sections below document the original dual-model synergistic harness and
+> are kept as historical record. For frozen repository-task benchmarking and
+> bounded swarm experiments, start here:
+>
+> - [`docs/REAL-TASK-BENCHMARK.md`](docs/REAL-TASK-BENCHMARK.md) — the harness
+> - [`docs/HARNESS-REGISTRY.md`](docs/HARNESS-REGISTRY.md) — what every older
+>   script in this repo actually does, and why `realtime_bench.py` is canonical
+> - [`EVIDENCE-PROVENANCE.md`](EVIDENCE-PROVENANCE.md) — which artifacts are
+>   legacy and which are current
+>
+> ```bash
+> python3 realtime_bench.py validate                       # no endpoint needed
+> python3 realtime_bench.py run --task <task_id> \
+>     --stage single --stage swarm \
+>     --base-url http://<host>:<port>/v1 --model <model-id>
+> ```
+>
+> The benchmark scripts described below all still work and still produce their
+> own artifact formats. None of them was modified or removed.
+
 ## Overview
 
 A dual-model agent system using VibeThinker-3B and MiniCPM5-2B LoRA working synergistically on the OptiPlex-9030-AIO.
