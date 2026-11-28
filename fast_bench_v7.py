@@ -214,14 +214,11 @@ def run_task(task):
     
     result = call_model(1235, messages)
     
-    # Check for timeout
-    if result['tokens'] == 0 and "Error" in result['content']:
-        print(f"Model timeout, using fallback command")
-        # Fallback based on task
-        if task['id'] == 'C5':
-            result['content'] = '<function name="bash"><param name="command">cat << \'EOF\' > hello.sh\n#!/bin/bash\necho hello\nEOF\nchmod +x hello.sh</param></function>'
-        elif task['id'] == 'C7':
-            result['content'] = '<function name="bash"><param name="command">seq 1 10 > numbers.txt</param></function>'
+    # No hardcoded fallback command is substituted on model failure: a task
+    # only passes if the model itself produced a working command. Injecting a
+    # correct command would make pass rates not model-attributable. If the
+    # model errored or emitted no command, `extract_commands` finds nothing
+    # and the task fails; output shape is preserved.
     
     print(f"Response: {result['content'][:200]}")
     print(f"Speed: {result['speed']:.1f} tok/s")

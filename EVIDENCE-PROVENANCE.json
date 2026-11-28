@@ -217,16 +217,15 @@
       ],
       "status": "legacy",
       "equivalent_to_realtask": false,
-      "capabilities": [
-        "hardcoded per-task fallback command injection on model failure"
-      ],
+      "capabilities": [],
       "gaps": [
-        "NOT MODEL-ATTRIBUTABLE: lines 166-173 substitute a correct command when the model fails, so its pass rates cannot be read as model quality",
+        "formerly had hardcoded per-task fallback command injection on model failure (lines 166-173); REMOVED in this wave \u2014 no fallback is substituted on model failure",
+        "NOT MODEL-ATTRIBUTABLE for pre-existing committed bench_v7_*.json artifacts: those were produced while a correct command was substituted when the model failed, so their pass rates cannot be read as model quality; do not relabel (rule 4). The script no longer fabricates; new runs are model-attributable",
         "hardcoded port",
         "no fixtures",
         "no binding"
       ],
-      "notes": "Do not reuse bench_v7_*.json as model-performance evidence. Retained only for history."
+      "notes": "Do not reuse pre-existing bench_v7_*.json as model-performance evidence. Retained only for history. Hardcoded fallback removed in this wave."
     },
     {
       "path": "baremetal_bench.py",
@@ -327,7 +326,7 @@
         "handles both XML and native tool-call formats in one loop"
       ],
       "gaps": [
-        "reported token totals are always zero: the summed dicts have no 'tokens' key",
+        "formerly dropped executor-step token/time usage: the summed `results` dicts have no 'tokens'/'time' key (the literal 'always zero' claim was not reproducible; totals are now plan + executor + eval); FIXED in this wave",
         "no artifacts written",
         "no fixtures",
         "no binding"
@@ -450,7 +449,7 @@
       "gaps": [
         "hardcoded ports",
         "no CLI args",
-        "prints hardcoded SOTA figures as fact",
+        "formerly printed hardcoded SOTA figures as fact; FIXED in this wave \u2014 no hardcoded SOTA value is printed, unknown baselines are reported as unknown unless a verified value is supplied",
         "no source binding",
         "no patch application"
       ]
@@ -466,7 +465,7 @@
         "minimal reasoner-plans/executor-runs demo"
       ],
       "gaps": [
-        "extract_bash has an off-by-one that yields a garbage slice on a miss",
+        "formerly extract_bash had an off-by-one yielding a garbage slice on a miss; FIXED in this wave \u2014 returns None on a miss/unterminated </param>, offset derived from len('<param name=\"command\">')=22. The '+22 on a 21-character prefix' detail was not reproducible",
         "subprocess output is discarded",
         "no state verification at all",
         "no artifacts written"
