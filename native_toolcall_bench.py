@@ -4,7 +4,6 @@ Native Tool Calling Harness for x1-370 models.
 Uses the OpenAI-compatible tool calling API for both models.
 """
 
-import requests
 import time
 import re
 import json
@@ -35,7 +34,14 @@ TOOLS = [{
 }]
 
 def call_model(model_name, instruction, timeout=60):
-    """Call model with native tool calling."""
+    """Call model with native tool calling.
+
+    ``requests`` is optional and imported only for live model calls: the
+    shell-safety helpers below are exercised by tests in a stdlib-only
+    environment, so importing this module must not require a third-party HTTP
+    client. Without it, this returns the import error like any other call
+    failure.
+    """
     messages = [{"role": "user", "content": instruction}]
     
     payload = {
@@ -49,6 +55,7 @@ def call_model(model_name, instruction, timeout=60):
     
     start = time.time()
     try:
+        import requests  # optional: needed only when actually calling a model
         response = requests.post(X1_370_URL, json=payload, timeout=timeout)
         elapsed = time.time() - start
         data = response.json()

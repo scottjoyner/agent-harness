@@ -10,7 +10,6 @@ import sys
 import time
 import shlex
 import subprocess
-import requests
 from datetime import datetime
 from pathlib import Path
 
@@ -40,7 +39,14 @@ def load_tasks():
     return data["tasks"]
 
 def call_model(instruction, timeout=120):
-    """Call MiniCPM5 model (local Q4 or remote FP16)."""
+    """Call MiniCPM5 model (local Q4 or remote FP16).
+
+    ``requests`` is optional and imported only for live model calls: the
+    shell-safety helpers below are exercised by tests in a stdlib-only
+    environment, so importing this module must not require a third-party HTTP
+    client. Without it, this returns the import error like any other call
+    failure.
+    """
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": instruction}
@@ -55,6 +61,7 @@ def call_model(instruction, timeout=120):
     }
     
     try:
+        import requests  # optional: needed only when actually calling a model
         response = requests.post(MINICPM5_URL, json=payload, timeout=timeout)
         response.raise_for_status()
         data = response.json()
