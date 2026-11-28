@@ -4,7 +4,6 @@ ToolCall Harness for toolcall-v5-3b-combined-r2
 Handles the XML-style <tool_call> format output by this model.
 """
 
-import requests
 import time
 import re
 import json
@@ -25,7 +24,14 @@ Example:
 </tool_call>"""
 
 def call_model(instruction, timeout=120, max_tokens=2000):
-    """Call toolcall model and parse XML tool_call format."""
+    """Call toolcall model and parse XML tool_call format.
+
+    ``requests`` is optional and imported only for live model calls: the
+    shell-safety helpers below are exercised by tests in a stdlib-only
+    environment, so importing this module must not require a third-party HTTP
+    client. Without it, this returns the import error like any other call
+    failure.
+    """
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": instruction}
@@ -41,6 +47,7 @@ def call_model(instruction, timeout=120, max_tokens=2000):
     
     start = time.time()
     try:
+        import requests  # optional: needed only when actually calling a model
         response = requests.post(X1_370_URL, json=payload, timeout=timeout)
         elapsed = time.time() - start
         data = response.json()
