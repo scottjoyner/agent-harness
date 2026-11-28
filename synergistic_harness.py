@@ -188,6 +188,12 @@ def run_task(task: str) -> Dict:
     print("\n[2] Executing (MiniCPM5 LoRA)...")
     results = []
     context = ""
+    # Executor-step token/time accounting. The per-step `results` entries keep
+    # their existing shape (no 'tokens'/'time' keys); usage is accumulated
+    # separately so `total_tokens`/`total_time` are not silently zero on the
+    # executor half.
+    exec_tokens = 0
+    exec_time = 0.0
     
     for i, step in enumerate(steps[:5]):  # Max 5 steps
         action = step.get('action', str(step))
@@ -197,6 +203,10 @@ def run_task(task: str) -> Dict:
             {"role": "system", "content": EXECUTOR_SYSTEM + f"\n\nContext: {context}"},
             {"role": "user", "content": action}
         ], tools=True, max_tokens=300)
+        
+        # Accumulate executor usage reported by the model endpoint.
+        exec_tokens += exec_result.get('tokens', 0) or 0
+        exec_time += exec_result.get('time', 0.0) or 0.0
         
         # Check for tool call in content
         tool_call = extract_tool_call(exec_result['content'])
@@ -241,8 +251,8 @@ def run_task(task: str) -> Dict:
         "plan": plan_result['content'],
         "results": results,
         "evaluation": eval_result['content'],
-        "total_tokens": plan_result['tokens'] + sum(r.get('tokens', 0) for r in results) + eval_result['tokens'],
-        "total_time": plan_result['time'] + sum(r.get('time', 0) for r in results) + eval_result['time']
+        "total_tokens": plan_result['tokens'] + exec_tokens + eval_result['tokens'],
+        "total_time": plan_result['time'] + exec_time + eval_result['time']
     }
 
 def interactive_mode():

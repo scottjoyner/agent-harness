@@ -52,7 +52,20 @@ Three pre-existing behaviours were deliberately **not** carried forward:
 
 - `fast_bench_v7.py:166-173` substitutes a hardcoded correct command when the
   model fails, so `bench_v7_*.json` pass rates are not model-attributable.
+  **FIXED in this wave:** `fast_bench_v7.py` no longer injects a hardcoded
+  fallback command on model failure; a task passes only if the model itself
+  produced a working command. Output shape is unchanged. Pre-existing committed
+  `bench_v7_*.json` artifacts were produced before the fix and remain
+  not model-attributable (see rule 4); they are not relabelled.
 - `synergistic_harness.py:223-224` reports token totals that are always zero.
+  **FIXED in this wave:** `synergistic_harness.py` `total_tokens`/`total_time`
+  now include executor-step usage (previously the summed `results` dicts had no
+  `tokens`/`time` key, so that half contributed 0), in addition to
+  planner/evaluator usage. Output keys are unchanged. *Claim correction:* the
+  literal claim that reported totals are **always** zero was not reproducible
+  against this code — `total_tokens` was already `plan + eval` (+ a `sum(...)`
+  term that was always 0); it is now `plan + executor + eval`. The machine
+  provenance note "summed dicts have no `tokens` key" describes the real defect.
 - `dual_model_harness.py:279-280` discards the loop verdict that its own
   docstring advertises.
 
@@ -82,7 +95,7 @@ to another script in this repo**, except `run_dual_4.py` and
 | `baremetal_bench.py` | First to load tasks from disk (`:36`); best verifier (`:137-164`, the only one with `command_success`); best extractor (`:76-123`). Endpoint hardcoded to a Tailscale host (`:17-23`), and `VIBETHINKER_URL`/`_MODEL` are dead because `call_model` hardcodes `minicpm5-2b` (`:49`). |
 | `toolcall_harness.py` | XML protocol variant. The closing-tag regex at `:82` contains a zero-width character, so that branch is unreachable for well-formed model output. |
 | `native_toolcall_bench.py` | OpenAI-native `tools`. Best `--model` CLI of this family (`:227-229`). Single-shot. |
-| `fast_bench.py` … `fast_bench_v7.py` | Seven successive single-shot loops, all hardcoding port `1235`, all running `subprocess.run(..., shell=True)` in the **repo cwd**. This is why `test.txt`, `numbers.txt`, `count_lines.py`, `date_script.py` and `bench_test/` are committed. `fast_bench_v7.py` additionally fabricates passing results (see above). |
+| `fast_bench.py` … `fast_bench_v7.py` | Seven successive single-shot loops, all hardcoding port `1235`, all running `subprocess.run(..., shell=True)` in the **repo cwd**. This is why `test.txt`, `numbers.txt`, `count_lines.py`, `date_script.py` and `bench_test/` are committed. `fast_bench_v7.py` formerly fabricated passing results via a hardcoded fallback command (see above); **fixed** — no hardcoded fallback is substituted on model failure. |
 
 ### Agent loops
 
@@ -91,8 +104,8 @@ to another script in this repo**, except `run_dual_4.py` and
 | `cpm_tb2_bench.py` | The most evolved pre-existing loop: cwd persistence across steps, `bash -n` syntax precheck, auto-run of created scripts, per-difficulty tool budget, repeat-command suppression, structured per-step traces, artifact pre-clean. Only `--max` and `--tasks`: no endpoint, model, temperature or seed. Module-global CWD makes `run_task` non-reentrant. |
 | `terminal_bench_harness.py` | The only genuine plan→execute→verify structure across two models, and the most tool-complete (six tools). Writes **no artifact**; `verify()` is an LLM judgement; the plan's `tool`/`params` are parsed and then ignored (`:301-302`). |
 | `dual_model_harness.py` | Cleanest role *typing* (`ModelRole` enum + `ModelEndpoint` dataclass). Never executes anything — `subprocess` is not imported. |
-| `synergistic_harness.py` | Only pre-existing script with an interactive REPL and a `/v1/models` probe; only one handling XML *and* native tool calls in a single loop. Its reported token totals are always zero. |
-| `simple_dual.py` | The weakest. `extract_bash` has an off-by-one (`+ 22` on a 21-character prefix) that returns a garbage slice on a miss; subprocess output is discarded; no verification at all. |
+| `synergistic_harness.py` | Only pre-existing script with an interactive REPL and a `/v1/models` probe; only one handling XML *and* native tool calls in a single loop. Formerly its reported token totals dropped executor-step usage (the summed `results` dicts had no `tokens` key); **fixed** — `total_tokens`/`total_time` now include executor-step usage. |
+| `simple_dual.py` | The weakest. `extract_bash` formerly returned a garbage slice on a miss / unterminated `</param>`; **fixed** — it returns `None` on a miss or unterminated `</param>`, and the offset is derived from `len('<param name="command">')` (22 chars, not 21; the claimed "+22 on a 21-character prefix off-by-one" was not reproducible). Subprocess output is still discarded; no verification at all. |
 | `cpm_tb_agent.py` | A `terminal_bench` plugin, not an entrypoint. Imports a package that is not installed here, so the file is not importable. Its `DONE`-termination branch is unreachable. Carries the only cumulative in/out token accounting in the repo. |
 | `fixgit_repro_v1.py` | The most rigorously engineered file here, and the only one with tests. Single hardcoded task, staged in its own throwaway git repo, so it is not a real repository task. |
 
@@ -102,7 +115,7 @@ to another script in this repo**, except `run_dual_4.py` and
 |---|---|
 | `router.py` | Keyword classifier plus a health probe. **Not the production auto-router** — an unrelated artifact of the same era. Nothing in the repo imports it, and its `both` endpoint is the unparseable string `"urlA + urlB"`. |
 | `run_dual_4.py` | Hardcoded 4-task re-run. Its `file_check` pattern — an objective file check ANDed with the harness's own verdict (`:32`) — is the single most valuable idea in the zoo and is carried forward. |
-| `run_terminal_bench.py` | Aggregation layer for `terminal_bench_harness`. Hardcoded ports; prints hardcoded SOTA figures as fact (`:110-117`). |
+| `run_terminal_bench.py` | Aggregation layer for `terminal_bench_harness`. Hardcoded ports; formerly printed hardcoded SOTA figures as fact (`:110-117`); **fixed** — `print_sota_comparison` prints no hardcoded SOTA figure, reports unknown baselines unless a verified value is supplied, output shape preserved. |
 
 ### Fixtures
 
@@ -126,7 +139,10 @@ Recorded for completeness. Nothing was removed; these are the findings.
   `COMPLETE`/`CONTINUE` verdict discarded.
 - `toolcall_harness.py:82, :108, :111` — zero-width character inside a regex
   literal.
-- `simple_dual.py:43-45` — off-by-one slice.
+- `simple_dual.py:43-45` — off-by-one slice; **fixed in this wave** (the
+  former `+ 22` on a `find(...) == -1` miss and unterminated `</param>` garbage
+  slice; `extract_bash` now returns `None` on a miss). The "+22 on a
+  21-character prefix" detail was not reproducible: the marker is 22 chars.
 - `terminal_bench_harness.py:301-302` — `tool` and `params` assigned, never read.
 
 `simple_dual.py` is the closest to conclusively dead: it is strictly dominated by
