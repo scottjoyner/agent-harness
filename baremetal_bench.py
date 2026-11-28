@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import time
+import shlex
 import subprocess
 import requests
 from datetime import datetime
@@ -122,17 +123,93 @@ def extract_command(response):
     
     return None
 
-def run_command(cmd, timeout=30):
-    """Run a bash command safely."""
-    try:
-        result = subprocess.run(
-            cmd, shell=True, capture_output=True, text=True, timeout=timeout
+def _split_chained(command):
+    """Split a shell command string on top-level `&&`, tokenized safely.
+
+    No shell is invoked. Returns a list of argv lists. `&&` inside quotes
+    is not treated as a separator; shell metacharacters inside arguments
+    (`;`, `|`, `>`, `$()`, backticks, newlines, quotes) are passed literally.
+    """
+    lexer = shlex.shlex(command, posix=True, punctuation_chars='&')
+    lexer.whitespace_split = True
+    lexer.commenters = ''
+    segments = [[]]
+    for token in lexer:
+        if token == '&&':
+            segments.append([])
+        else:
+            segments[-1].append(token)
+    return [segment for segment in segments if segment]
+
+
+def _run_chained(commands, timeout=30, cwd=None):
+    """Run command strings sequentially with `&&` semantics, no shell.
+
+    Stops at the first non-zero return code (like `a && b`). The timeout
+    applies to the whole chained sequence, matching a single shell call.
+    Output of executed commands is accumulated in order; stdin is DEVNULL.
+    A bare `cd <dir>` segment changes the working directory for later
+    segments in Python (no `cd` binary is invoked).
+    """
+    stdout_parts = []
+    stderr_parts = []
+    returncode = 0
+    argv_chain = []
+    for command in commands:
+        argv_chain.extend(_split_chained(command))
+    deadline = time.monotonic() + timeout
+    for argv in argv_chain:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired(argv, timeout)
+        if argv[0] == 'cd':
+            target = argv[1] if len(argv) > 1 else '~'
+            newdir = os.path.expanduser(target)
+            if not os.path.isabs(newdir):
+                newdir = os.path.join(cwd or os.getcwd(), newdir)
+            newdir = os.path.normpath(newdir)
+            if os.path.isdir(newdir):
+                cwd = newdir
+                returncode = 0
+            else:
+                stderr_parts.append(f"cd: {target}: No such file or directory\n")
+                returncode = 1
+            if returncode != 0:
+                break
+            continue
+        completed = subprocess.run(
+            argv, shell=False, capture_output=True, text=True,
+            timeout=remaining, stdin=subprocess.DEVNULL, cwd=cwd
         )
-        return result.stdout + result.stderr, result.returncode
+        stdout_parts.append(completed.stdout)
+        stderr_parts.append(completed.stderr)
+        returncode = completed.returncode
+        if returncode != 0:
+            break
+    return subprocess.CompletedProcess(
+        commands, returncode, "".join(stdout_parts), "".join(stderr_parts)
+    )
+
+
+def run_command(cmd, timeout=30):
+    """Run a command safely without invoking a shell.
+
+    The string is split with shlex; metacharacters inside arguments are
+    passed literally and cannot inject extra commands. `a && b` chaining
+    is preserved by running segments sequentially in Python with
+    short-circuit; `;`, `|`, `>`, `$()`, backticks and newlines are NOT
+    interpreted. stdin is DEVNULL and a timeout (for the whole chain) is
+    always enforced. Output shape `(stdout + stderr, returncode)` is
+    unchanged; malformed quoting yields `(error, -1)`, timeout yields
+    `("TIMEOUT", -1)`, other errors yield `(error, -1)`.
+    """
+    try:
+        result = _run_chained([cmd], timeout=timeout)
     except subprocess.TimeoutExpired:
         return "TIMEOUT", -1
     except Exception as e:
         return str(e), -1
+    return result.stdout + result.stderr, result.returncode
 
 def verify_task(task, output, returncode):
     """Verify if task was completed successfully."""

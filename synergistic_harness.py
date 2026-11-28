@@ -16,6 +16,7 @@ import time
 import urllib.request
 import subprocess
 import os
+import shlex
 from typing import Dict, List, Optional
 
 # Model endpoints
@@ -126,7 +127,16 @@ def execute_tool(tool_call: Dict) -> str:
     
     try:
         if name == "bash":
-            result = subprocess.run(args["command"], shell=True, capture_output=True, text=True, timeout=30)
+            # Argv-based execution: never invoke a shell. The command
+            # string is split with shlex; metacharacters inside arguments
+            # are passed literally and cannot inject extra commands.
+            argv = shlex.split(args["command"], posix=True)
+            if not argv:
+                return ""
+            result = subprocess.run(
+                argv, shell=False, capture_output=True, text=True, timeout=30,
+                stdin=subprocess.DEVNULL
+            )
             return result.stdout + result.stderr
         elif name == "read":
             with open(args["path"], 'r') as f:
@@ -136,8 +146,13 @@ def execute_tool(tool_call: Dict) -> str:
                 f.write(args.get("content", ""))
             return f"File written: {args['path']}"
         elif name == "search":
-            result = subprocess.run(f"find {args.get('path', '.')} -name '{args['pattern']}'", 
-                                  shell=True, capture_output=True, text=True, timeout=10)
+            # Argv-based find: `path`/`pattern` are passed as literal
+            # arguments; no shell interpretation, no command injection.
+            result = subprocess.run(
+                ["find", args.get('path', '.') or '.', "-name", args['pattern']],
+                shell=False, capture_output=True, text=True, timeout=10,
+                stdin=subprocess.DEVNULL
+            )
             return result.stdout
         else:
             return f"Unknown tool: {name}"
@@ -195,7 +210,13 @@ def run_task(task: str) -> Dict:
         elif exec_result['tool_calls']:
             # OpenAI format tool calls
             tc = exec_result['tool_calls'][0]
-            tool_call = {"name": tc['function']['name'], "arguments": json.loads(tc['function']['arguments'])}
+            try:
+                arguments = json.loads(tc['function']['arguments'])
+            except json.JSONDecodeError:
+                # Malformed tool-call arguments must not crash the loop;
+                # fall back to empty arguments (tool will report an error).
+                arguments = {}
+            tool_call = {"name": tc['function']['name'], "arguments": arguments}
             print(f"    Tool: {tool_call['name']}({tool_call['arguments']})")
             tool_result = execute_tool(tool_call)
             print(f"    Result: {tool_result[:100]}")
