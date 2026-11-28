@@ -3,7 +3,7 @@
 v2: cwd persistence across steps, bash -n precheck on scripts,
 don't-repeat failed commands, per-difficulty tool budgets, content flags."""
 
-import json, time, re, os, subprocess, urllib.request
+import json, time, re, os, shlex, subprocess, urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -75,15 +75,106 @@ def _track_cwd(cmd):
         if os.path.isdir(d):
             _CWD = d
 
+def _split_chained(command):
+    """Split a shell command string on top-level `&&`, tokenized safely.
+
+    No shell is invoked. Returns a list of argv lists. `&&` inside quotes
+    is not treated as a separator; shell metacharacters inside arguments
+    (`;`, `|`, `>`, `$()`, backticks, newlines, quotes) are passed literally.
+    """
+    lexer = shlex.shlex(command, posix=True, punctuation_chars='&')
+    lexer.whitespace_split = True
+    lexer.commenters = ''
+    segments = [[]]
+    for token in lexer:
+        if token == '&&':
+            segments.append([])
+        else:
+            segments[-1].append(token)
+    return [segment for segment in segments if segment]
+
+
+def _run_chained(commands, timeout=60, cwd=None):
+    """Run command strings sequentially with `&&` semantics, no shell.
+
+    Stops at the first non-zero return code (like `a && b`). The timeout
+    applies to the whole chained sequence, matching a single shell call.
+    Output of executed commands is accumulated in order; stdin is DEVNULL.
+    A bare `cd <dir>` segment changes the working directory for later
+    segments in Python (no `cd` binary is invoked).
+    """
+    stdout_parts = []
+    stderr_parts = []
+    returncode = 0
+    argv_chain = []
+    for command in commands:
+        argv_chain.extend(_split_chained(command))
+    deadline = time.monotonic() + timeout
+    for argv in argv_chain:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired(argv, timeout)
+        if argv[0] == 'cd':
+            target = argv[1] if len(argv) > 1 else '~'
+            newdir = os.path.expanduser(target)
+            if not os.path.isabs(newdir):
+                newdir = os.path.join(cwd or os.getcwd(), newdir)
+            newdir = os.path.normpath(newdir)
+            if os.path.isdir(newdir):
+                cwd = newdir
+                returncode = 0
+            else:
+                stderr_parts.append(f"cd: {target}: No such file or directory\n")
+                returncode = 1
+            if returncode != 0:
+                break
+            continue
+        completed = subprocess.run(
+            argv, shell=False, capture_output=True, text=True,
+            timeout=remaining, stdin=subprocess.DEVNULL, cwd=cwd
+        )
+        stdout_parts.append(completed.stdout)
+        stderr_parts.append(completed.stderr)
+        returncode = completed.returncode
+        if returncode != 0:
+            break
+    return subprocess.CompletedProcess(
+        commands, returncode, "".join(stdout_parts), "".join(stderr_parts)
+    )
+
+
+def _run_argv(argv, timeout=60, cwd=None):
+    """Run an argv list directly, no shell, no parsing.
+
+    stdin is DEVNULL; timeout is always enforced; output shape
+    `(stdout + stderr, returncode)`; timeout -> `("TIMEOUT", -1)`,
+    other errors -> `(error, -1)`. Arguments are passed literally so
+    paths with spaces/metacharacters cannot inject extra commands.
+    """
+    try:
+        completed = subprocess.run(
+            argv, shell=False, capture_output=True, text=True,
+            timeout=timeout, stdin=subprocess.DEVNULL, cwd=cwd
+        )
+        return completed.stdout + completed.stderr, completed.returncode
+    except subprocess.TimeoutExpired:
+        return "TIMEOUT", -1
+    except Exception as e:
+        return str(e), -1
+
+
 def run_tool(name, args, timeout=60):
     global _CWD
     try:
         if name == "bash":
             cmd = args.get("command", "")
             _track_cwd(cmd)
-            if not re.match(r"\s*(cd\s|/)", cmd):
-                cmd = f"cd {_CWD} && {cmd}"
-            r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout, executable="/bin/bash")
+            # Argv-based execution: never invoke a shell. shlex tokenizes;
+            # metacharacters inside arguments are literal; `&&` chaining is
+            # preserved in Python; `;`, `|`, `>`, `$()`, backticks and
+            # newlines are NOT interpreted. Working directory is `_CWD`
+            # passed as `cwd`, not interpolated into a shell string.
+            r = _run_chained([cmd], timeout=timeout, cwd=_CWD)
             return r.stdout + r.stderr, r.returncode
         elif name == "write_file":
             p, c = args.get("path", ""), args.get("content", "")
@@ -93,7 +184,7 @@ def run_tool(name, args, timeout=60):
                 Path(p).chmod(0o755)
             extra = ""
             if p.endswith(".sh"):
-                chk = subprocess.run(["bash", "-n", p], capture_output=True, text=True, timeout=10)
+                chk = subprocess.run(["bash", "-n", p], shell=False, capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
                 extra = f"\n[SYNTAX-CHECK] {'OK' if chk.returncode == 0 else 'FAIL: ' + (chk.stderr.strip()[:200])}"
                 if chk.returncode != 0:
                     return f"Wrote {len(c)} bytes to {p}" + extra, 2
@@ -173,7 +264,9 @@ def run_task(task, max_steps=4):
         out, rc = run_tool(name, args, min(task.get("timeout_sec", 60), budget))
         if name == "write_file" and args.get("path", "").endswith((".py", ".sh")):
             if rc != 2:  # syntax precheck passed (or n/a)
-                rc2_out, rc2 = run_tool("bash", {"command": f"python3 {args['path']}" if args['path'].endswith(".py") else f"bash {args['path']}"}, budget)
+                # argv-based auto-run: no shell string interpolation of the path
+                run_argv = ["python3", args["path"]] if args["path"].endswith(".py") else ["bash", args["path"]]
+                rc2_out, rc2 = _run_argv(run_argv, budget, _CWD)
                 out = out + "\n[AUTO-RUN] " + rc2_out[:300]
                 rc = rc2 if rc2 != 0 else rc
         if rc != 0 and norm:
