@@ -16,6 +16,7 @@ import urllib.request
 import subprocess
 import os
 import re
+import shlex
 from datetime import datetime
 
 # Simple test tasks
@@ -111,6 +112,26 @@ def extract_command(content):
         pass
     return None
 
+def _run_shell_free(cmd, timeout=10):
+    """Run a command string without invoking a shell.
+
+    The string is split with shlex; metacharacters inside arguments are
+    passed literally and cannot inject extra commands. stdin is DEVNULL
+    and a timeout is always enforced.
+    """
+    try:
+        argv = shlex.split(cmd, posix=True)
+    except ValueError as exc:
+        # Unbalanced quotes: never invoke a shell; report a failed run.
+        return subprocess.CompletedProcess([], 1, "", str(exc))
+    if not argv:
+        return subprocess.CompletedProcess(argv, 0, "", "")
+    return subprocess.run(
+        argv, shell=False, capture_output=True, text=True, timeout=timeout,
+        stdin=subprocess.DEVNULL
+    )
+
+
 def run_task(task):
     """Run a single task."""
     print(f"\n{'='*50}")
@@ -134,7 +155,7 @@ def run_task(task):
         print(f"Command: {cmd}")
         try:
             # Use longer timeout
-            output = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=30)
+            output = _run_shell_free(cmd, timeout=30)
             print(f"Output: {output.stdout[:100]}")
             if output.stderr:
                 print(f"Stderr: {output.stderr[:100]}")

@@ -10,6 +10,7 @@ import json
 import time
 import urllib.request
 import subprocess
+import shlex
 
 VIBETHINKER = "http://localhost:1234"
 MINICPM5 = "http://localhost:1235"
@@ -46,6 +47,25 @@ def extract_bash(content):
     except:
         return None
 
+def _run_shell_free(cmd, timeout=10):
+    """Run a command string without invoking a shell.
+
+    The string is split with shlex; metacharacters inside arguments are
+    passed literally and cannot inject extra commands. stdin is DEVNULL
+    and a timeout is always enforced.
+    """
+    try:
+        argv = shlex.split(cmd, posix=True)
+    except ValueError as exc:
+        # Unbalanced quotes: never invoke a shell; report a failed run.
+        return subprocess.CompletedProcess([], 1, "", str(exc))
+    if not argv:
+        return subprocess.CompletedProcess(argv, 0, "", "")
+    return subprocess.run(
+        argv, shell=False, capture_output=True, text=True, timeout=timeout,
+        stdin=subprocess.DEVNULL
+    )
+
 def run(task):
     print(f"\n{'='*50}")
     print(f"TASK: {task}")
@@ -81,16 +101,18 @@ def run(task):
         if cmd:
             print(f"    Tool: bash({cmd})")
             try:
-                output = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=10)
+                output = _run_shell_free(cmd, timeout=10)
                 print(f"    Result: {output.stdout[:100]}")
             except subprocess.TimeoutExpired:
                 print("    Result: (timeout)")
+            except ValueError:
+                print("    Result: (error)")
         elif result['tool_calls']:
             tc = result['tool_calls'][0]
             cmd = json.loads(tc['function']['arguments']).get('command', '')
             print(f"    Tool: bash({cmd})")
             try:
-                output = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=10)
+                output = _run_shell_free(cmd, timeout=10)
                 print(f"    Result: {output.stdout[:100]}")
             except:
                 print("    Result: (error)")
