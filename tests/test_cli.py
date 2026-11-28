@@ -8,6 +8,21 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class CliSmokeTests(unittest.TestCase):
+    def test_package_help_cli_smoke(self) -> None:
+        completed = subprocess.run(
+            [sys.executable, "-m", "agent_harness", "--help"],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIn("usage: agent-harness", completed.stdout)
+        for command in ("health", "route", "run", "benchmark"):
+            self.assertIn(command, completed.stdout)
+
     def test_package_route_cli_smoke(self) -> None:
         completed = subprocess.run(
             [sys.executable, "-m", "agent_harness", "route", "--prompt", "run a bash command", "--json"],
