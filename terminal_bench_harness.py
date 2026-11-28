@@ -247,7 +247,15 @@ Respond in JSON format:
                     result = subprocess.run("ps aux", shell=True, capture_output=True, text=True)
                     output = result.stdout
                 elif what == "env":
-                    output = json.dumps(dict(os.environ), indent=2)
+                    # Never dump the process environment: it can contain API keys/tokens.
+                    output = json.dumps(
+                        {
+                            "env": "redacted",
+                            "note": "environment variables are not exposed to avoid leaking API keys/tokens",
+                            "count": len(os.environ),
+                        },
+                        indent=2,
+                    )
                 else:
                     output = f"Unknown state: {what}"
                 success = True

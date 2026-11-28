@@ -17,8 +17,22 @@ class _Endpoint:
     api_path: str
 
 
+_ALLOWED_SCHEMES = {"http", "https"}
+
+
+def _validate_url(url: str) -> None:
+    """Reject non-http(s) schemes and missing hosts (no file/ftp/data)."""
+    parsed = urlparse(url)
+    scheme = parsed.scheme.lower()
+    if scheme not in _ALLOWED_SCHEMES:
+        raise ValueError(f"unsupported URL scheme: {parsed.scheme!r} (only http/https allowed)")
+    if not parsed.hostname:
+        raise ValueError(f"URL is missing a host: {url!r}")
+
+
 def _normalise_endpoint(base_url: str) -> _Endpoint:
     value = base_url.rstrip("/")
+    _validate_url(value)
     parsed = urlparse(value)
     if parsed.path.rstrip("/").endswith("/v1"):
         root = value[: -len("/v1")]
@@ -27,6 +41,29 @@ def _normalise_endpoint(base_url: str) -> _Endpoint:
         root = value[: -len("/api")]
         return _Endpoint(root, "/api")
     return _Endpoint(value, "/v1")
+
+
+def _has_authorization(request: urllib.request.Request) -> bool:
+    names = {key.lower() for key in request.headers}
+    names.update(key.lower() for key, _ in request.header_items())
+    return "authorization" in names
+
+
+def _host_key(url: str) -> tuple[str, int | None]:
+    parsed = urlparse(url)
+    return (parsed.hostname or "").lower(), parsed.port
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Block unsafe redirects: bad schemes, and cross-host redirects carrying Authorization."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _validate_url(newurl)
+        if _has_authorization(req) and _host_key(newurl) != _host_key(req.full_url):
+            raise RuntimeError(
+                f"blocked cross-host redirect carrying Authorization to {newurl}"
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 class OpenAICompatibleClient:
@@ -42,6 +79,7 @@ class OpenAICompatibleClient:
         self.model = model
         self.api_key = api_key or (os.environ.get(api_key_env, "") if api_key_env else "")
         self.timeout = timeout
+        self._opener = urllib.request.build_opener(_SafeRedirectHandler())
 
     def _headers(self) -> dict[str, str]:
         headers = {"Content-Type": "application/json"}
@@ -51,14 +89,16 @@ class OpenAICompatibleClient:
 
     def _request(self, method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         data = None if payload is None else json.dumps(payload).encode("utf-8")
+        url = self.endpoint.base + path
+        _validate_url(url)
         request = urllib.request.Request(
-            self.endpoint.base + path,
+            url,
             data=data,
             headers=self._headers(),
             method=method,
         )
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            with self._opener.open(request, timeout=self.timeout) as response:
                 raw = response.read().decode("utf-8")
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")

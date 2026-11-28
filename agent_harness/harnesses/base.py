@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import tempfile
 from datetime import datetime, timezone
 from typing import Any, Callable
@@ -7,11 +8,33 @@ from typing import Any, Callable
 from ..core import HarnessConfig, ModelDriver, StepResult, TaskResult, ToolCall, ToolResult
 from ..tools import Sandbox
 
-_COMPLETION_MARKERS = ("done", "complete", "completed", "finished")
+_COMPLETION_MARKERS = ("done", "completed", "complete", "finished")
+# Word-boundary matching: "not done" / "incomplete" must NOT count as done.
+_COMPLETION_PATTERN = re.compile(
+    r"\b(?:" + "|".join(re.escape(marker) for marker in _COMPLETION_MARKERS) + r")\b",
+    re.IGNORECASE,
+)
+# Negation words appearing (with optional intervening words) right before a marker.
+_NEGATION_PATTERN = re.compile(
+    r"(?:\b(?:not|never|no|nor|cannot|can't|cant|wont|won't|wouldnt|wouldn't|"
+    r"isnt|isn't|arent|aren't|wasnt|wasn't|werent|weren't|incomplete|"
+    r"unfinished|undone)\b|n't\b)[\w\s'-]*$",
+    re.IGNORECASE,
+)
 _REFUSAL_MARKERS = (
     "i can't", "cannot", "unable to", "i am not able", "i'm not able",
     "i will not", "i won't", "refuse", "as an ai", "as a language model",
 )
+
+
+def _is_completion(text: str) -> bool:
+    """True if `text` signals completion with an un-negated marker word."""
+    for match in _COMPLETION_PATTERN.finditer(text):
+        prefix = text[max(0, match.start() - 48): match.start()]
+        if _NEGATION_PATTERN.search(prefix):
+            continue
+        return True
+    return False
 
 
 class AgentHarness:
@@ -84,6 +107,8 @@ class AgentHarness:
         started = datetime.now(timezone.utc)
         try:
             for turn in range(1, turns_limit + 1):
+                # Reset sticky per-turn state so earlier errors don't leak forward.
+                error = ""
                 text = self.driver.generate(messages, max_new_tokens=token_limit)
                 turn_usage = dict(getattr(self.driver, "last_usage", {}) or {})
                 self._merge_usage(usage, turn_usage)
@@ -102,10 +127,7 @@ class AgentHarness:
                     else:
                         completed = bool(text.strip()) and (
                             not self.config.require_completion_marker
-                            or any(
-                                marker in text.lower()
-                                for marker in _COMPLETION_MARKERS
-                            )
+                            or _is_completion(text)
                         )
                     messages.append({"role": "assistant", "content": text})
                     steps.append(step)
@@ -157,7 +179,7 @@ class AgentHarness:
                 if any(result.error for result in results):
                     error = next(
                         (result.error for result in results if result.error),
-                        error,
+                        "",
                     )
             if not completed and not error:
                 error = "max turns reached without completion"

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
@@ -132,7 +133,7 @@ def _git_metadata(repo_root: str | os.PathLike[str] | None) -> dict[str, Any]:
     }
     values: dict[str, Any] = {}
     for key, command in commands.items():
-        result = subprocess.run(command, cwd=root, text=True, capture_output=True, check=False)
+        result = subprocess.run(command, cwd=root, text=True, capture_output=True, check=False, stdin=subprocess.DEVNULL)
         values[key] = result.stdout.strip() if result.returncode == 0 else None
     values["dirty"] = bool(values["status"]) if values["status"] is not None else None
     values.pop("status", None)
@@ -198,6 +199,10 @@ def _safe_component(value: str, field: str) -> str:
     return value
 
 
+def _is_within_sandbox(root: Path, path: Path) -> bool:
+    return path == root or root in path.parents
+
+
 def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(
@@ -233,20 +238,56 @@ class BenchmarkRunner:
     def _task_env_path(self, task: BenchmarkTask) -> Path | None:
         if self.task_env_dir is None:
             return None
+        # Sanitize the task id so it can never escape task_env_dir.
+        safe_id = _safe_component(task.id, "task id")
+        base = self.task_env_dir / safe_id
         candidates = [
-            self.task_env_dir / task.id / "environment",
-            self.task_env_dir / task.id,
+            base / "environment",
+            base,
         ]
         for candidate in candidates:
             if candidate.is_dir():
                 return candidate
-        return self.task_env_dir / task.id / "environment"
+        return base / "environment"
+
+    def _import_task_env(self, sandbox: Any, source: Path | None) -> Path:
+        """Materialize a task environment inside sandbox.root.
+
+        `Sandbox.set_task_root` requires the task root to stay inside the
+        sandbox root, so a task environment living outside is copied in.
+        """
+        root = Path(sandbox.root).resolve()
+        target = root / "task_env"
+        src: Path | None = None
+        if source is not None:
+            try:
+                src = Path(source).resolve()
+            except OSError:
+                src = None
+            if src is not None and not src.exists():
+                src = None
+        # Source already inside the sandbox root: use it in place.
+        if src is not None and _is_within_sandbox(root, src):
+            return src
+        if src is not None:
+            if target.exists():
+                shutil.rmtree(target, ignore_errors=True)
+            if src.is_dir():
+                shutil.copytree(src, target)
+            else:
+                target.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, target / src.name)
+            return target
+        # No usable source: provide an empty task root inside the sandbox.
+        target.mkdir(parents=True, exist_ok=True)
+        return target
 
     def run_task(self, task: BenchmarkTask) -> TaskResult:
         harness = self.harness_factory(task)
         task_env = self._task_env_path(task)
         if task_env is not None and hasattr(harness, "sandbox"):
-            harness.sandbox.set_task_root(task_env)
+            sandbox = harness.sandbox
+            sandbox.set_task_root(self._import_task_env(sandbox, task_env))
         return harness.run(
             task.prompt,
             task_id=task.id,
