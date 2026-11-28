@@ -108,12 +108,24 @@ def main():
     print(f"Results saved to {filename}")
     
     # Compare with SOTA
+    print_sota_comparison(summary)
+
+def print_sota_comparison(summary: Dict, sota_baseline: str = None, small_model_baseline: str = None) -> None:
+    """Print the SOTA comparison.
+
+    No hardcoded "SOTA" figure is shipped: printing an invented number as fact
+    would misreport model quality. Baselines are only shown when the caller
+    supplies a verified value; otherwise they are reported as unknown. Output
+    shape (same header/footer lines, same "Your score" line) is preserved.
+    """
+    sota_text = sota_baseline if sota_baseline is not None else "unknown (no verified figure recorded in this repo)"
+    small_text = small_model_baseline if small_model_baseline is not None else "unknown (no verified figure recorded in this repo)"
     print(f"\n{'='*70}")
     print(f"COMPARISON WITH SOTA (Terminal-Bench 2.0)")
     print(f"{'='*70}")
     print(f"Your score: {summary['success_rate']}")
-    print(f"SOTA (GPT-5.5): 82%")
-    print(f"Small models: ~15%")
+    print(f"SOTA baseline: {sota_text}")
+    print(f"Small models: {small_text}")
     print(f"{'='*70}")
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ import json
 import time
 import urllib.request
 import subprocess
+import shlex
 
 VIBETHINKER = "http://localhost:1234"
 MINICPM5 = "http://localhost:1235"
@@ -35,16 +36,48 @@ def call(url, messages, max_tokens=300, tools=False):
     except Exception as e:
         return {"content": f"Error: {e}", "reasoning": "", "tool_calls": [], "tokens": 0}
 
+# XML protocol markers. Kept as named constants so offsets are derived from
+# the actual prefix length instead of a magic number.
+FUNCTION_TAG = "<function"
+PARAM_COMMAND_PREFIX = '<param name="command">'
+PARAM_CLOSE = "</param>"
+
 def extract_bash(content):
-    """Extract bash command from <function> XML."""
-    if "<function" not in content:
+    """Extract bash command from <function> XML.
+
+    Returns the command string, or None when no ``<function`` tag, no
+    ``<param name="command">`` prefix, or no closing ``</param>`` is present.
+    A miss must never yield a garbage slice of unrelated content.
+    """
+    if FUNCTION_TAG not in content:
         return None
+    start = content.find(PARAM_COMMAND_PREFIX)
+    if start == -1:
+        return None
+    start += len(PARAM_COMMAND_PREFIX)
+    end = content.find(PARAM_CLOSE, start)
+    if end == -1:
+        return None
+    return content[start:end]
+
+def _run_shell_free(cmd, timeout=10):
+    """Run a command string without invoking a shell.
+
+    The string is split with shlex; metacharacters inside arguments are
+    passed literally and cannot inject extra commands. stdin is DEVNULL
+    and a timeout is always enforced.
+    """
     try:
-        start = content.find('<param name="command">') + 22
-        end = content.find('</param>', start)
-        return content[start:end]
-    except:
-        return None
+        argv = shlex.split(cmd, posix=True)
+    except ValueError as exc:
+        # Unbalanced quotes: never invoke a shell; report a failed run.
+        return subprocess.CompletedProcess([], 1, "", str(exc))
+    if not argv:
+        return subprocess.CompletedProcess(argv, 0, "", "")
+    return subprocess.run(
+        argv, shell=False, capture_output=True, text=True, timeout=timeout,
+        stdin=subprocess.DEVNULL
+    )
 
 def run(task):
     print(f"\n{'='*50}")
@@ -81,16 +114,18 @@ def run(task):
         if cmd:
             print(f"    Tool: bash({cmd})")
             try:
-                output = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=10)
+                output = _run_shell_free(cmd, timeout=10)
                 print(f"    Result: {output.stdout[:100]}")
             except subprocess.TimeoutExpired:
                 print("    Result: (timeout)")
+            except ValueError:
+                print("    Result: (error)")
         elif result['tool_calls']:
             tc = result['tool_calls'][0]
             cmd = json.loads(tc['function']['arguments']).get('command', '')
             print(f"    Tool: bash({cmd})")
             try:
-                output = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=10)
+                output = _run_shell_free(cmd, timeout=10)
                 print(f"    Result: {output.stdout[:100]}")
             except:
                 print("    Result: (error)")

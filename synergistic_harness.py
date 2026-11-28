@@ -16,6 +16,7 @@ import time
 import urllib.request
 import subprocess
 import os
+import shlex
 from typing import Dict, List, Optional
 
 # Model endpoints
@@ -126,7 +127,16 @@ def execute_tool(tool_call: Dict) -> str:
     
     try:
         if name == "bash":
-            result = subprocess.run(args["command"], shell=True, capture_output=True, text=True, timeout=30)
+            # Argv-based execution: never invoke a shell. The command
+            # string is split with shlex; metacharacters inside arguments
+            # are passed literally and cannot inject extra commands.
+            argv = shlex.split(args["command"], posix=True)
+            if not argv:
+                return ""
+            result = subprocess.run(
+                argv, shell=False, capture_output=True, text=True, timeout=30,
+                stdin=subprocess.DEVNULL
+            )
             return result.stdout + result.stderr
         elif name == "read":
             with open(args["path"], 'r') as f:
@@ -136,8 +146,13 @@ def execute_tool(tool_call: Dict) -> str:
                 f.write(args.get("content", ""))
             return f"File written: {args['path']}"
         elif name == "search":
-            result = subprocess.run(f"find {args.get('path', '.')} -name '{args['pattern']}'", 
-                                  shell=True, capture_output=True, text=True, timeout=10)
+            # Argv-based find: `path`/`pattern` are passed as literal
+            # arguments; no shell interpretation, no command injection.
+            result = subprocess.run(
+                ["find", args.get('path', '.') or '.', "-name", args['pattern']],
+                shell=False, capture_output=True, text=True, timeout=10,
+                stdin=subprocess.DEVNULL
+            )
             return result.stdout
         else:
             return f"Unknown tool: {name}"
@@ -173,6 +188,12 @@ def run_task(task: str) -> Dict:
     print("\n[2] Executing (MiniCPM5 LoRA)...")
     results = []
     context = ""
+    # Executor-step token/time accounting. The per-step `results` entries keep
+    # their existing shape (no 'tokens'/'time' keys); usage is accumulated
+    # separately so `total_tokens`/`total_time` are not silently zero on the
+    # executor half.
+    exec_tokens = 0
+    exec_time = 0.0
     
     for i, step in enumerate(steps[:5]):  # Max 5 steps
         action = step.get('action', str(step))
@@ -182,6 +203,10 @@ def run_task(task: str) -> Dict:
             {"role": "system", "content": EXECUTOR_SYSTEM + f"\n\nContext: {context}"},
             {"role": "user", "content": action}
         ], tools=True, max_tokens=300)
+        
+        # Accumulate executor usage reported by the model endpoint.
+        exec_tokens += exec_result.get('tokens', 0) or 0
+        exec_time += exec_result.get('time', 0.0) or 0.0
         
         # Check for tool call in content
         tool_call = extract_tool_call(exec_result['content'])
@@ -195,7 +220,13 @@ def run_task(task: str) -> Dict:
         elif exec_result['tool_calls']:
             # OpenAI format tool calls
             tc = exec_result['tool_calls'][0]
-            tool_call = {"name": tc['function']['name'], "arguments": json.loads(tc['function']['arguments'])}
+            try:
+                arguments = json.loads(tc['function']['arguments'])
+            except json.JSONDecodeError:
+                # Malformed tool-call arguments must not crash the loop;
+                # fall back to empty arguments (tool will report an error).
+                arguments = {}
+            tool_call = {"name": tc['function']['name'], "arguments": arguments}
             print(f"    Tool: {tool_call['name']}({tool_call['arguments']})")
             tool_result = execute_tool(tool_call)
             print(f"    Result: {tool_result[:100]}")
@@ -220,8 +251,8 @@ def run_task(task: str) -> Dict:
         "plan": plan_result['content'],
         "results": results,
         "evaluation": eval_result['content'],
-        "total_tokens": plan_result['tokens'] + sum(r.get('tokens', 0) for r in results) + eval_result['tokens'],
-        "total_time": plan_result['time'] + sum(r.get('time', 0) for r in results) + eval_result['time']
+        "total_tokens": plan_result['tokens'] + exec_tokens + eval_result['tokens'],
+        "total_time": plan_result['time'] + exec_time + eval_result['time']
     }
 
 def interactive_mode():

@@ -13,6 +13,7 @@ import urllib.request
 import subprocess
 import os
 import re
+import shlex
 from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass, asdict
 from datetime import datetime
@@ -188,12 +189,21 @@ Respond in JSON format:
         try:
             if tool_call.name == "bash":
                 cmd = tool_call.arguments.get("command", "")
-                result = subprocess.run(
-                    cmd, shell=True, capture_output=True, text=True, 
-                    timeout=30, cwd=os.path.expanduser("~")
-                )
-                output = result.stdout + result.stderr
-                success = result.returncode == 0
+                # Argv-based execution: never invoke a shell. The command
+                # string is split with shlex; metacharacters inside arguments
+                # are passed literally and cannot inject extra commands.
+                argv = shlex.split(cmd, posix=True)
+                if not argv:
+                    output = ""
+                    success = True
+                else:
+                    result = subprocess.run(
+                        argv, shell=False, capture_output=True, text=True,
+                        timeout=30, stdin=subprocess.DEVNULL,
+                        cwd=os.path.expanduser("~")
+                    )
+                    output = result.stdout + result.stderr
+                    success = result.returncode == 0
                 
             elif tool_call.name == "read_file":
                 path = os.path.expanduser(tool_call.arguments.get("path", ""))
@@ -212,10 +222,13 @@ Respond in JSON format:
                 
             elif tool_call.name == "search_files":
                 pattern = tool_call.arguments.get("pattern", "*")
-                path = os.path.expanduser(tool_call.arguments.get("path", "."))
+                path = os.path.expanduser(tool_call.arguments.get("path", ".") or ".")
+                # Argv-based find: `path`/`pattern` are passed as literal
+                # arguments; no shell interpretation, no command injection.
                 result = subprocess.run(
-                    f"find {path} -name '{pattern}' -type f",
-                    shell=True, capture_output=True, text=True, timeout=10
+                    ["find", path, "-name", pattern, "-type", "f"],
+                    shell=False, capture_output=True, text=True, timeout=10,
+                    stdin=subprocess.DEVNULL
                 )
                 output = result.stdout
                 success = result.returncode == 0
@@ -241,13 +254,27 @@ Respond in JSON format:
             elif tool_call.name == "check_state":
                 what = tool_call.arguments.get("what", "files")
                 if what == "files":
-                    result = subprocess.run("ls -la", shell=True, capture_output=True, text=True)
+                    result = subprocess.run(
+                        ["ls", "-la"], shell=False, capture_output=True, text=True,
+                        timeout=10, stdin=subprocess.DEVNULL
+                    )
                     output = result.stdout
                 elif what == "processes":
-                    result = subprocess.run("ps aux", shell=True, capture_output=True, text=True)
+                    result = subprocess.run(
+                        ["ps", "aux"], shell=False, capture_output=True, text=True,
+                        timeout=10, stdin=subprocess.DEVNULL
+                    )
                     output = result.stdout
                 elif what == "env":
-                    output = json.dumps(dict(os.environ), indent=2)
+                    # Never dump the process environment: it can contain API keys/tokens.
+                    output = json.dumps(
+                        {
+                            "env": "redacted",
+                            "note": "environment variables are not exposed to avoid leaking API keys/tokens",
+                            "count": len(os.environ),
+                        },
+                        indent=2,
+                    )
                 else:
                     output = f"Unknown state: {what}"
                 success = True
