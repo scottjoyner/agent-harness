@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "source": "synthetic tools/list of the read-only sensorgraph-coord MCP surface; tool names and paginated read shape derived from committed sensorgraft docs",
+  "endpoint": {
+    "server": "sensorgraph-coord",
+    "surface": "read-only",
+    "environment": {"SENSORGRAPH_COORD_SURFACE": "read-only"},
+    "contract_sources": [
+      "docs/MCP_LIVE_VS_PRIMITIVE_CONTRACT_GAP_20261128.md",
+      "docs/COORD_DB_INIT_R35.md",
+      "docs/COORD_SNAPSHOT_R37.md"
+    ],
+    "synthetic": true
+  },
+  "tools": [
+    {
+      "name": "sg_agent_list",
+      "description": "Read a bounded, paginated page of registered coordination agents. Read-only: does not write, claim, activate or mutate coordination state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "Opaque agent_id cursor returned as next_cursor by a previous page."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096,
+            "default": 100,
+            "description": "Maximum number of rows to return."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sg_observations",
+      "description": "Read a bounded, paginated page of coordination observations. Read-only: does not write, claim, ack or emit events.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "Opaque obs_id cursor returned as next_cursor by a previous page."
+          },
+          "agent_id": {
+            "type": "string",
+            "description": "Optional agent_id filter for the requested page."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096,
+            "default": 100,
+            "description": "Maximum number of rows to return."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "valid_calls": [
+    {
+      "tool": "sg_agent_list",
+      "arguments": {}
+    },
+    {
+      "tool": "sg_agent_list",
+      "arguments": {"cursor": "a-0001", "limit": 25}
+    },
+    {
+      "tool": "sg_observations",
+      "arguments": {"agent_id": "s_abc123"}
+    },
+    {
+      "tool": "sg_observations",
+      "arguments": {"cursor": "o-0001", "limit": 10}
+    }
+  ],
+  "invalid_calls": [
+    {
+      "tool": "sg_agent_list",
+      "arguments": {"limit": 0},
+      "reason": "limit below minimum"
+    },
+    {
+      "tool": "sg_agent_list",
+      "arguments": {"offset": 5},
+      "reason": "unknown property rejected by additionalProperties"
+    },
+    {
+      "tool": "sg_observations",
+      "arguments": {"limit": "10"},
+      "reason": "wrong type for limit"
+    },
+    {
+      "tool": "sg_observations",
+      "arguments": {"agent_id": 7},
+      "reason": "wrong type for agent_id"
+    }
+  ]
+}
