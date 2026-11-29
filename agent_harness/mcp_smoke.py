@@ -17,6 +17,7 @@ fast, deterministic schema/fixture agreement check. Run it with::
 
     python -m agent_harness.mcp_smoke
     python -m agent_harness.mcp_smoke --fixture path/to/tools.json
+    python -m agent_harness.mcp_smoke --list-fixtures
 
 See ``docs/MCP-SMOKE.md`` for the fixture format and intended workflow.
 """
@@ -37,6 +38,12 @@ DEFAULT_FIXTURE = _FIXTURES / "mcp_graph_sensing_tools.json"
 # Fixture of the SensorGraph tools/list restored on node x1-370. It carries the
 # same tool contract as DEFAULT_FIXTURE plus the recovered endpoint metadata.
 RECOVERED_FIXTURE = _FIXTURES / "mcp_sensorgraph_x1_370_recovered.json"
+
+# Committed fixtures available for offline smoke checks, keyed by short name.
+COMMITTED_FIXTURES: dict[str, Path] = {
+    "default": DEFAULT_FIXTURE,
+    "recovered": RECOVERED_FIXTURE,
+}
 
 # Tool names the harness expects from the graph/sensing MCP server.
 REQUIRED_TOOLS = ("graph.query", "sensing.read")
@@ -214,6 +221,11 @@ def check_file(path: str | Path, *, required_tools: tuple[str, ...] = REQUIRED_T
     return run_smoke(document, required_tools=required_tools)
 
 
+def list_fixtures() -> list[str]:
+    """Return display lines naming each committed fixture and its path."""
+    return [f"{name}: {path}" for name, path in COMMITTED_FIXTURES.items()]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate a committed MCP graph/sensing tool schema offline.")
     parser.add_argument(
@@ -222,7 +234,17 @@ def main(argv: list[str] | None = None) -> int:
         default=DEFAULT_FIXTURE,
         help=f"tools/list fixture to validate (default: {DEFAULT_FIXTURE})",
     )
+    parser.add_argument(
+        "--list-fixtures",
+        action="store_true",
+        help="print the committed fixture names/paths and exit",
+    )
     args = parser.parse_args(argv)
+
+    if args.list_fixtures:
+        for line in list_fixtures():
+            print(line)
+        return 0
 
     errors = check_file(args.fixture)
     if errors:
