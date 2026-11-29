@@ -36,16 +36,29 @@ def call(url, messages, max_tokens=300, tools=False):
     except Exception as e:
         return {"content": f"Error: {e}", "reasoning": "", "tool_calls": [], "tokens": 0}
 
+# XML protocol markers. Kept as named constants so offsets are derived from
+# the actual prefix length instead of a magic number.
+FUNCTION_TAG = "<function"
+PARAM_COMMAND_PREFIX = '<param name="command">'
+PARAM_CLOSE = "</param>"
+
 def extract_bash(content):
-    """Extract bash command from <function> XML."""
-    if "<function" not in content:
+    """Extract bash command from <function> XML.
+
+    Returns the command string, or None when no ``<function`` tag, no
+    ``<param name="command">`` prefix, or no closing ``</param>`` is present.
+    A miss must never yield a garbage slice of unrelated content.
+    """
+    if FUNCTION_TAG not in content:
         return None
-    try:
-        start = content.find('<param name="command">') + 22
-        end = content.find('</param>', start)
-        return content[start:end]
-    except:
+    start = content.find(PARAM_COMMAND_PREFIX)
+    if start == -1:
         return None
+    start += len(PARAM_COMMAND_PREFIX)
+    end = content.find(PARAM_CLOSE, start)
+    if end == -1:
+        return None
+    return content[start:end]
 
 def _run_shell_free(cmd, timeout=10):
     """Run a command string without invoking a shell.
