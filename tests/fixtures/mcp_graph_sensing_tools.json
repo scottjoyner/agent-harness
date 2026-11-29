@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "source": "committed snapshot of the graph/sensing MCP tools/list (x1-370 offline)",
+  "tools": [
+    {
+      "name": "graph.query",
+      "description": "Run a read-only Cypher query against the knowledge graph.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cypher": {
+            "type": "string",
+            "description": "Read-only Cypher query text."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 100,
+            "description": "Maximum number of rows to return."
+          }
+        },
+        "required": ["cypher"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sensing.read",
+      "description": "Read a window of samples from a physical sensor.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sensor": {
+            "type": "string",
+            "enum": ["lidar", "camera", "imu"],
+            "description": "Sensor channel to sample."
+          },
+          "window_ms": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000,
+            "default": 250,
+            "description": "Sampling window in milliseconds."
+          },
+          "label": {
+            "type": "string",
+            "description": "Optional run label attached to the samples."
+          }
+        },
+        "required": ["sensor"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "valid_calls": [
+    {
+      "tool": "graph.query",
+      "arguments": {"cypher": "MATCH (n) RETURN n LIMIT 5"}
+    },
+    {
+      "tool": "graph.query",
+      "arguments": {"cypher": "MATCH (a)-[:LINK]->(b) RETURN a, b", "limit": 25}
+    },
+    {
+      "tool": "sensing.read",
+      "arguments": {"sensor": "lidar"}
+    },
+    {
+      "tool": "sensing.read",
+      "arguments": {"sensor": "imu", "window_ms": 1000, "label": "baseline"}
+    }
+  ],
+  "invalid_calls": [
+    {
+      "tool": "graph.query",
+      "arguments": {},
+      "reason": "missing required cypher"
+    },
+    {
+      "tool": "graph.query",
+      "arguments": {"cypher": "RETURN 1", "limit": 0},
+      "reason": "limit below minimum"
+    },
+    {
+      "tool": "graph.query",
+      "arguments": {"cypher": "RETURN 1", "offset": 5},
+      "reason": "unknown property rejected by additionalProperties"
+    },
+    {
+      "tool": "graph.query",
+      "arguments": {"cypher": 7},
+      "reason": "wrong type for cypher"
+    },
+    {
+      "tool": "sensing.read",
+      "arguments": {"sensor": "thermometer"},
+      "reason": "sensor outside enum"
+    },
+    {
+      "tool": "sensing.read",
+      "arguments": {"sensor": "camera", "window_ms": "fast"},
+      "reason": "wrong type for window_ms"
+    }
+  ]
+}
