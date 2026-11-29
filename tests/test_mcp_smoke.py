@@ -80,6 +80,18 @@ class McpSmokeTests(unittest.TestCase):
                 self.assertEqual(main(["--fixture", str(path)]), 1)
         self.assertIn("required tool 'graph.query' is missing", stderr.getvalue())
 
+    def test_cli_list_fixtures(self) -> None:
+        """--list-fixtures prints the committed fixture names/paths and exits 0."""
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            self.assertEqual(main(["--list-fixtures"]), 0)
+        output = stdout.getvalue()
+        self.assertIn("default", output)
+        self.assertIn("recovered", output)
+        self.assertIn(str(DEFAULT_FIXTURE), output)
+        self.assertIn(str(RECOVERED_FIXTURE), output)
+        self.assertEqual(stderr.getvalue(), "")
+
     def test_missing_unreadable_and_malformed_fixtures(self) -> None:
         document, errors = load_fixture(Path("does-not-exist.json"))
         self.assertIsNone(document)
