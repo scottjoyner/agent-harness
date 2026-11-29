@@ -1,0 +1,97 @@
+# Offline MCP schema smoke check
+
+`agent_harness.mcp_smoke` validates a **committed** MCP `tools/list` document
+against a local fixture. It never opens a socket, calls a model, or imports a
+third-party package, so it works when a model node (for example `x1-370`) is
+offline and the only evidence available is what was committed to the repo.
+
+## Why
+
+A tool-calling adapter is only as good as the schema it was prompted with. If
+the graph/sensing MCP schema changes but the committed snapshot and its example
+calls do not, the mismatch is invisible until a live server is available. This
+check keeps that agreement honest on a clean checkout, in CI, and on an
+air-gapped machine.
+
+## Run it
+
+Fastest possible check (no endpoint, about a millisecond):
+
+```bash
+python -m agent_harness.mcp_smoke
+# mcp smoke: ok (.../tests/fixtures/mcp_graph_sensing_tools.json)
+```
+
+Validate some other committed schema document:
+
+```bash
+python -m agent_harness.mcp_smoke --fixture path/to/tools.json
+```
+
+A non-zero exit status and one `FAIL <reason>` line per problem mean the
+document and fixture disagree. As a library:
+
+```python
+from agent_harness.mcp_smoke import check_file
+
+errors = check_file("path/to/tools.json")  # [] means the smoke check passed
+```
+
+## What it checks
+
+1. `tools` is a non-empty list; every tool has a name, description and an
+   object `inputSchema`; required properties are declared; property types are
+   JSON Schema primitives; duplicate names are rejected.
+2. The tools the harness depends on — `graph.query` and `sensing.read` — are
+   present. Set `required_tools=` on `run_smoke`/`check_file` to change that.
+3. Every entry in `valid_calls` names a known tool and its `arguments` satisfy
+   that tool's `inputSchema`: required keys, primitive types, `enum`,
+   `minimum`/`maximum`, and `additionalProperties: false`.
+4. Every entry in `invalid_calls` is *still rejected*. If a loosened schema
+   makes a negative case pass, the fixture is flagged as stale rather than
+   silently accepted.
+
+Supported `inputSchema` keywords: `type`, `properties`, `required`,
+`additionalProperties` (boolean), `enum`, `minimum`, `maximum`, `default`
+(documentation only). This is deliberately a smoke check, not a complete JSON
+Schema validator.
+
+## Fixture format
+
+See [`tests/fixtures/mcp_graph_sensing_tools.json`](../tests/fixtures/mcp_graph_sensing_tools.json)
+for the full example. Shape:
+
+```json
+{
+  "tools": [
+    {
+      "name": "graph.query",
+      "description": "Run a read-only Cypher query against the knowledge graph.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {"cypher": {"type": "string"}},
+        "required": ["cypher"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "valid_calls": [{"tool": "graph.query", "arguments": {"cypher": "RETURN 1"}}],
+  "invalid_calls": [
+    {"tool": "graph.query", "arguments": {}, "reason": "missing cypher"}
+  ]
+}
+```
+
+`reason` is documentation only; the check does not parse it.
+
+## Tests
+
+The helper's own tests are offline and fast:
+
+```bash
+python -m unittest tests.test_mcp_smoke -v
+python -m unittest discover -s tests -p 'test_*.py'   # includes it
+```
+
+One test parses the helper's AST and asserts it imports no network/model
+clients, so the "offline" property cannot regress unnoticed.
