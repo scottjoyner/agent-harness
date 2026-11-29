@@ -1,0 +1,44 @@
+name: mcp-smoke
+
+# Offline schema/fixture agreement checks for the committed MCP tools/list
+# documents. No endpoint, model, secrets, or third-party packages are needed:
+# a check that needs the network is a bug, not a feature. The test module also
+# validates the recovered x1-370 SensorGraph fixture committed in tests/.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    name: python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    env:
+      # Deliberately blank: the smoke check must not depend on ambient endpoints.
+      REALTASK_ENDPOINT: ""
+      REALTASK_ENDPOINT_BASE_URL: ""
+      PYTHONDONTWRITEBYTECODE: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Offline MCP smoke tests (includes recovered x1-370 fixture)
+        run: python -m unittest tests.test_mcp_smoke -v
