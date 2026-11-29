@@ -472,5 +472,54 @@ class NoShellTrueTests(unittest.TestCase):
             self.assertNotIn("shell=True", path.read_text(), path.name)
 
 
+# ---------------------------------------------------------------------------
+# Stdlib-only environments: optional third-party HTTP client
+# ---------------------------------------------------------------------------
+
+
+class OptionalRequestsTests(unittest.TestCase):
+    """Guard the deferred ``requests`` imports in the bench modules.
+
+    CI installs only pytest. A regression that moves ``import requests`` back
+    to module scope would break importing these helpers in a stdlib-only
+    environment, so exercise that environment in a clean interpreter.
+    """
+
+    def test_modules_import_without_requests_installed(self) -> None:
+        code = (
+            "import sys\n"
+            "sys.modules['requests'] = None\n"  # any import of requests now fails
+            "import native_toolcall_bench, toolcall_harness, baremetal_bench, cpm_tb2_bench\n"
+            "print('ok')\n"
+        )
+        completed = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIn("ok", completed.stdout)
+
+    def test_call_model_returns_error_result_without_requests(self) -> None:
+        # ``sys.modules[name] = None`` makes the import fail even when the
+        # package is installed, without reaching any real endpoint.
+        with patch.dict(sys.modules, {"requests": None}):
+            result = baremetal_bench.call_model("say hi", timeout=1)
+            self.assertTrue(isinstance(result, str) and result.startswith("ERROR:"), result)
+
+            result = native_toolcall_bench.call_model("test-model", "say hi", timeout=1)
+            self.assertIsInstance(result, dict)
+            self.assertIn("error", result, result)
+            self.assertIn("time", result)
+
+            result = toolcall_harness.call_model("say hi", timeout=1)
+            self.assertIsInstance(result, dict)
+            self.assertIn("error", result, result)
+            self.assertIn("time", result)
+
+
 if __name__ == "__main__":
     unittest.main()

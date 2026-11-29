@@ -81,6 +81,48 @@ class SandboxTests(unittest.TestCase):
         self.assertEqual(result.error, "")
         self.assertFalse((self.root / "doomed.txt").exists())
 
+    def test_recursive_deletion_without_rm_r_is_blocked(self) -> None:
+        for command in (
+            "find . -delete",
+            "find . -type f -delete",
+            "find . -exec rm -f {} +",
+            "find . -execdir /bin/rm {} +",
+            "rmdir -p one/two/three",
+            "rmdir --parents one/two/three",
+        ):
+            with self.subTest(command=command):
+                result = self.sandbox.bash(command)
+                self.assertIn("blocked command", result.error)
+                self.assertEqual(result.output, "")
+
+    def test_plain_find_and_rmdir_are_still_allowed(self) -> None:
+        (self.root / "sub").mkdir()
+        self.assertEqual(self.sandbox.bash("find . -name 'sub'").error, "")
+        self.assertEqual(self.sandbox.bash("rmdir sub").error, "")
+        self.assertFalse((self.root / "sub").exists())
+
+    def test_additional_network_clients_are_blocked_by_default(self) -> None:
+        for command in (
+            "ftp example.invalid",
+            "sftp example.invalid",
+            "rsync file example.invalid:/tmp/",
+            "git clone https://example.invalid/repo.git",
+            "git fetch origin",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    self.sandbox.bash(command).error,
+                    "blocked command: network command",
+                )
+
+    def test_network_clients_allowed_when_network_is_enabled(self) -> None:
+        sandbox = Sandbox(self.root, allow_network=True)
+        self.assertIsNone(sandbox._blocked("git clone https://example.invalid/repo.git", True))
+        self.assertIsNone(sandbox._blocked("rsync file example.invalid:/tmp/", True))
+        # Destructive commands stay blocked even when network is enabled.
+        self.assertIsNotNone(sandbox._blocked("rm -rf data", True))
+        self.assertIsNotNone(sandbox._blocked("find . -delete", True))
+
     def test_app_alias_maps_to_task_root(self) -> None:
         task_env = self.root / "task-env"
         (task_env / "data").mkdir(parents=True)

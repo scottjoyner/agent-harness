@@ -19,11 +19,19 @@ _BLOCKED_COMMANDS = (
     # `-r` can be combined with other short flags in any order (-fr, -rfv,
     # -fR, ...). Match the whole flag token so those cannot slip past.
     r"\brm\s+[^\n]*(?:--recursive|-[a-z]*r[a-z]*)\b",
+    # The same recursive deletion is available without `rm -r`: `find` can
+    # delete its matches directly or via `-exec rm`, and `rmdir -p` removes
+    # a whole chain of parent directories.
+    r"\bfind\s+[^\n]*(?:-delete|-exec(?:dir)?\s+[^\n]*\brm\b)\b",
+    r"\brmdir\s+[^\n]*(?:--parents|-[a-z]*p[a-z]*)\b",
     r"\b(?:kill|pkill)\s+",
     r"\bchmod\s+777\b",
 )
 _NETWORK_COMMANDS = (
-    r"\b(?:curl|wget|ssh|scp|nc|ncat|nmap|telnet|socat)\b",
+    r"\b(?:curl|wget|ssh|scp|nc|ncat|nmap|telnet|socat|ftp|sftp|rsync)\b",
+    # `git` itself is routinely used offline; only its network subcommands
+    # are treated as network access.
+    r"\bgit\s+(?:clone|fetch|pull|push|ls-remote)\b",
 )
 _REQUIRED_ARGUMENTS = {
     "bash": (("command",),),
