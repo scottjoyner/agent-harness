@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "source": "synthetic tools/list of the owner-gated sensorgraph-coord-rw MCP surface; tool names derived from committed sensorgraft docs. The owner-authorization flag is fixture-only and never live config.",
+  "endpoint": {
+    "server": "sensorgraph-coord-rw",
+    "surface": "read-write",
+    "environment": {"SENSORGRAPH_COORD_SURFACE": "read-write"},
+    "contract_sources": [
+      "docs/MCP_LIVE_VS_PRIMITIVE_CONTRACT_GAP_20261128.md",
+      "docs/COORD_DB_INIT_R35.md",
+      "docs/COORD_SNAPSHOT_R37.md"
+    ],
+    "synthetic": true,
+    "fixture_only": true
+  },
+  "owner_authorization": {
+    "authorized": true,
+    "scope": "owner-only",
+    "fixture_only": true,
+    "reason": "Explicit owner authorization for this synthetic fixture only. It does not enable a live endpoint, write-by-default behavior, or any live config."
+  },
+  "tools": [
+    {
+      "name": "sg_agent_list",
+      "description": "Read a bounded, paginated page of coordination agents. Read-only: does not write, claim, activate or mutate coordination state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {"type": "string", "description": "Opaque agent_id cursor from a previous page."},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 4096, "default": 100, "description": "Maximum rows to return."}
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sg_observations",
+      "description": "Read a bounded, paginated page of coordination observations. Read-only: does not write, claim, ack or emit events.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {"type": "string", "description": "Opaque obs_id cursor from a previous page."},
+          "agent_id": {"type": "string", "description": "Optional agent_id filter."},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 4096, "default": 100, "description": "Maximum rows to return."}
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sg_write_observation",
+      "description": "Write a coordination observation. Mutating: only the owner-gated RW surface advertises this tool.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {"type": "string", "description": "Opaque writer agent id."},
+          "body": {"type": "string", "description": "Observation body to record."}
+        },
+        "required": ["agent_id", "body"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sg_claim",
+      "description": "Claim a coordination resource for an agent. Mutating: changes coordination state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "resource": {"type": "string", "description": "Resource id to claim."},
+          "agent_id": {"type": "string", "description": "Opaque claiming agent id."}
+        },
+        "required": ["resource", "agent_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "lease_acquire",
+      "description": "Acquire a bounded fencing lease on a coordination resource. Mutating.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "resource": {"type": "string", "description": "Resource id to lease."},
+          "ttl_sec": {"type": "integer", "minimum": 1, "maximum": 3600, "default": 60, "description": "Lease TTL in seconds."}
+        },
+        "required": ["resource"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "lease_release",
+      "description": "Release a fencing lease with its token and generation epoch. Mutating.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "resource": {"type": "string", "description": "Leased resource id."},
+          "token": {"type": "string", "description": "Fencing token from lease_acquire."},
+          "epoch": {"type": "integer", "minimum": 1, "description": "Generation epoch from lease_acquire/renew."}
+        },
+        "required": ["resource", "token", "epoch"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sg_register_agent",
+      "description": "Register a coordination agent. Mutating: grows the registry.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {"type": "string", "description": "Opaque agent id to register."},
+          "capability": {"type": "string", "description": "Declared capability of the agent."}
+        },
+        "required": ["agent_id", "capability"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "valid_calls": [
+    {"tool": "sg_agent_list", "arguments": {}},
+    {"tool": "sg_observations", "arguments": {"agent_id": "s_abc123"}},
+    {"tool": "sg_write_observation", "arguments": {"agent_id": "s_abc123", "body": "owner-authorized synthetic write"}},
+    {"tool": "sg_claim", "arguments": {"resource": "r-1", "agent_id": "s_abc123"}},
+    {"tool": "lease_acquire", "arguments": {"resource": "r-1", "ttl_sec": 60}},
+    {"tool": "lease_release", "arguments": {"resource": "r-1", "token": "tok-1", "epoch": 2}},
+    {"tool": "sg_register_agent", "arguments": {"agent_id": "s_abc123", "capability": "coord"}}
+  ],
+  "invalid_calls": [
+    {"tool": "sg_write_observation", "arguments": {"agent_id": 7, "body": "x"}, "reason": "wrong type for agent_id"},
+    {"tool": "sg_claim", "arguments": {"resource": "r-1"}, "reason": "missing agent_id"},
+    {"tool": "lease_acquire", "arguments": {"resource": "r-1", "ttl_sec": 0}, "reason": "ttl_sec below minimum"},
+    {"tool": "lease_release", "arguments": {"resource": "r-1", "token": "tok-1", "epoch": true}, "reason": "bool is not an integer epoch"},
+    {"tool": "sg_register_agent", "arguments": {"agent_id": "s_abc123", "capability": 7}, "reason": "wrong type for capability"}
+  ]
+}

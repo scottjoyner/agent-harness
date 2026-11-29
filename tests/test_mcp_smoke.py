@@ -7,9 +7,11 @@ import contextlib
 import copy
 import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from agent_harness.mcp_smoke import (
     DEFAULT_FIXTURE,
@@ -17,6 +19,8 @@ from agent_harness.mcp_smoke import (
     check_file,
     load_fixture,
     main,
+    mutating_tool_names,
+    owner_authorized,
     run_smoke,
     validate_arguments,
     validate_schema,
@@ -106,6 +110,71 @@ class McpSmokeTests(unittest.TestCase):
             }
         )
         self.assertIn("lease_acquire", mutating({tool["name"] for tool in poisoned["tools"]}))
+
+    def test_coord_rw_write_tools_require_owner_authorization(self) -> None:
+        """A synthetic RW tools/list is rejected unless the fixture explicitly authorizes the owner.
+
+        The ``sensorgraph-coord-rw`` surface advertises write/claim/lease tools.
+        The smoke helper must reject such a document unless the fixture itself
+        carries an explicit owner-authorization flag. That flag is fixture-only:
+        no ambient "live config" (environment variable) can stand in for it.
+        """
+        fixture = Path(__file__).parent / "fixtures" / "mcp_sensorgraph_coord_rw.json"
+        document, errors = load_fixture(fixture)
+        self.assertEqual(errors, [])
+        assert document is not None
+
+        rw_tools = (
+            "sg_agent_list", "sg_observations", "sg_write_observation",
+            "sg_claim", "lease_acquire", "lease_release", "sg_register_agent",
+        )
+
+        # Authorized fixture passes with its write/claim tools present.
+        self.assertEqual(run_smoke(document, required_tools=rw_tools), [])
+        self.assertEqual(check_file(fixture, required_tools=rw_tools), [])
+
+        names = {tool["name"] for tool in document["tools"]}
+        self.assertIn("sg_write_observation", names)
+        self.assertIn("sg_claim", names)
+        self.assertEqual(
+            set(mutating_tool_names(document)),
+            names - {"sg_agent_list", "sg_observations"},
+        )
+
+        # The authorization is explicit, owner-scoped and fixture-only.
+        auth = document["owner_authorization"]
+        self.assertIs(auth["authorized"], True)
+        self.assertEqual(auth["scope"], "owner-only")
+        self.assertIs(auth["fixture_only"], True)
+        self.assertTrue(document["endpoint"]["fixture_only"])
+        self.assertTrue(document["endpoint"]["synthetic"])
+        self.assertNotIn("SG_COORD_DB", document["endpoint"]["environment"])
+        self.assertTrue(owner_authorized(document))
+
+        # Negative control: strip the flag -> the smoke helper rejects the
+        # write/claim surface even if ambient "live config" tries to allow it.
+        unauthorized = copy.deepcopy(document)
+        del unauthorized["owner_authorization"]
+        self.assertFalse(owner_authorized(unauthorized))
+        with mock.patch.dict(
+            os.environ,
+            {"SENSORGRAPH_OWNER_AUTHORIZED": "1", "SG_COORD_OWNER_AUTHORIZED": "1"},
+        ):
+            errors = run_smoke(unauthorized, required_tools=rw_tools)
+        self.assertTrue(errors)
+        joined = " ".join(errors)
+        self.assertIn("owner_authorization", joined)
+        self.assertIn("sg_write_observation", joined)
+        self.assertIn("sg_claim", joined)
+
+        # The CLI rejects the same unauthorized document with that reason.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "unauthorized-rw.json"
+            path.write_text(json.dumps(unauthorized), encoding="utf-8")
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                self.assertEqual(main(["--fixture", str(path)]), 1)
+            self.assertIn("owner_authorization", stderr.getvalue())
 
     def test_cli_ok_and_failure_exit_codes(self) -> None:
         stdout, stderr = io.StringIO(), io.StringIO()

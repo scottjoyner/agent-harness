@@ -8,9 +8,11 @@ snapshot and a fixture of the restored SensorGraph endpoint):
 
 * the document is structurally a valid MCP tool list;
 * the graph and sensing tools the harness relies on are present;
-* the fixture's ``valid_calls`` conform to their declared ``inputSchema``; and
+* the fixture's ``valid_calls`` conform to their declared ``inputSchema``;
 * the fixture's ``invalid_calls`` are still rejected (so a loosened schema
-  cannot silently make a negative case pass).
+  cannot silently make a negative case pass); and
+* a write/claim (``-rw``) surface is rejected unless the fixture itself carries
+  an explicit, fixture-only owner-authorization flag.
 
 No model, endpoint, socket, or third-party package is involved: this is a
 fast, deterministic schema/fixture agreement check. Run it with::
@@ -47,6 +49,41 @@ COMMITTED_FIXTURES: dict[str, Path] = {
 
 # Tool names the harness expects from the graph/sensing MCP server.
 REQUIRED_TOOLS = ("graph.query", "sensing.read")
+
+# Tools whose names carry a write/claim/lease marker belong to the owner-gated
+# ``sensorgraph-coord-rw`` surface, not to the default read-only surface.
+_MUTATING_TOOL_MARKERS = (
+    "write", "mutate", "claim", "activate", "acquire",
+    "renew", "release", "register", "ack", "event", "-rw",
+)
+
+# Owner authorization is read from the fixture document ONLY. It is never
+# sourced from live config, an environment variable, or a runtime flag: this
+# helper is an offline check and must not be satisfiable by ambient state.
+OWNER_AUTHORIZATION_KEY = "owner_authorization"
+
+
+def is_mutating_tool(name: str) -> bool:
+    """True when a tool name advertises a write/claim/lease mutation."""
+    lowered = name.lower()
+    return any(marker in lowered for marker in _MUTATING_TOOL_MARKERS)
+
+
+def mutating_tool_names(document: dict[str, Any]) -> list[str]:
+    """Return advertised tool names that belong to the owner-gated RW surface."""
+    return [
+        tool["name"]
+        for tool in document.get("tools", [])
+        if isinstance(tool, dict)
+        and isinstance(tool.get("name"), str)
+        and is_mutating_tool(tool["name"])
+    ]
+
+
+def owner_authorized(document: dict[str, Any]) -> bool:
+    """True only when the fixture document explicitly authorizes the owner."""
+    flag = document.get(OWNER_AUTHORIZATION_KEY)
+    return isinstance(flag, dict) and flag.get("authorized") is True
 
 # JSON Schema primitive types we understand. "bool" is deliberately excluded
 # from the integer/number checks below because Python treats it as an int.
@@ -184,6 +221,17 @@ def _tool_by_name(document: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 def run_smoke(document: dict[str, Any], *, required_tools: tuple[str, ...] = REQUIRED_TOOLS) -> list[str]:
     """Return all schema/fixture disagreements; an empty list means success."""
+    # Owner gate: a synthetic tools/list that advertises write/claim tools is
+    # rejected unless the fixture itself carries the explicit authorization.
+    # The flag is fixture-only (never live config), so this stays an offline
+    # check rather than an authorization escalation.
+    mutating = mutating_tool_names(document)
+    if mutating and not owner_authorized(document):
+        return [
+            "write/claim tools " + ", ".join(repr(name) for name in mutating)
+            + f" require explicit {OWNER_AUTHORIZATION_KEY} in the fixture"
+        ]
+
     errors = validate_schema(document, required_tools=required_tools)
     if errors:
         return errors

@@ -60,6 +60,30 @@ errors = check_file(
 )
 ```
 
+A fourth fixture, `tests/fixtures/mcp_sensorgraph_coord_rw.json`, is a
+**synthetic** `tools/list` for the owner-gated `sensorgraph-coord-rw` surface.
+Alongside the two read tools it advertises write/claim/lease tools
+(`sg_write_observation`, `sg_claim`, `lease_acquire`, `lease_release`,
+`sg_register_agent`). The smoke helper **rejects** any document advertising
+those tools unless the fixture itself carries an explicit, fixture-only
+`owner_authorization` flag (`{"authorized": true, "scope": "owner-only"}`).
+The flag lives only in the fixture: no environment variable or live config can
+satisfy the gate, and the fixture labels itself `synthetic`/`fixture_only` so it
+cannot be mistaken for an enabled live surface. Validate it with an explicit
+tool set as for the read-only fixture:
+
+```python
+from agent_harness.mcp_smoke import check_file
+
+errors = check_file(
+    "tests/fixtures/mcp_sensorgraph_coord_rw.json",
+    required_tools=(
+        "sg_agent_list", "sg_observations", "sg_write_observation",
+        "sg_claim", "lease_acquire", "lease_release", "sg_register_agent",
+    ),
+)
+```
+
 A non-zero exit status and one `FAIL <reason>` line per problem mean the
 document and fixture disagree. As a library:
 
