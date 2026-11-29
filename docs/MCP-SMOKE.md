@@ -28,6 +28,21 @@ Validate some other committed schema document:
 python -m agent_harness.mcp_smoke --fixture path/to/tools.json
 ```
 
+Two fixtures ship with the helper, both checked offline:
+
+- `tests/fixtures/mcp_graph_sensing_tools.json` — the original snapshot taken
+  while the `x1-370` node was offline.
+- `tests/fixtures/mcp_sensorgraph_x1_370_recovered.json` — a fixture of the
+  SensorGraph `tools/list` restored on `x1-370`. It carries recovered endpoint
+  metadata but the **same tool contract** (identical `tools`, `valid_calls` and
+  `invalid_calls`) as the offline snapshot. This is a test fixture only: it does
+  not assert that any `x1-370` source code or live endpoint has been recovered
+  or committed.
+
+```bash
+python -m agent_harness.mcp_smoke --fixture tests/fixtures/mcp_sensorgraph_x1_370_recovered.json
+```
+
 A non-zero exit status and one `FAIL <reason>` line per problem mean the
 document and fixture disagree. As a library:
 

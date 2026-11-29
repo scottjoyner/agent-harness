@@ -3,7 +3,8 @@
 When a model node such as ``x1-370`` is offline there is no live MCP server to
 call. The schemas that were committed earlier are still available, though, and
 they are exactly what a tool-calling adapter is trained/prompted against. This
-module validates one of those committed ``tools/list`` documents locally:
+module validates committed ``tools/list`` documents locally (the offline
+snapshot and a fixture of the restored SensorGraph endpoint):
 
 * the document is structurally a valid MCP tool list;
 * the graph and sensing tools the harness relies on are present;
@@ -28,10 +29,14 @@ import sys
 from pathlib import Path
 from typing import Any
 
-# The bundled fixture lives with the tests, not in site-packages: this helper
+# The bundled fixtures live with the tests, not in site-packages: this helper
 # is for checking committed schemas from a checkout. Any other document can be
 # passed with --fixture.
-DEFAULT_FIXTURE = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "mcp_graph_sensing_tools.json"
+_FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
+DEFAULT_FIXTURE = _FIXTURES / "mcp_graph_sensing_tools.json"
+# Fixture of the SensorGraph tools/list restored on node x1-370. It carries the
+# same tool contract as DEFAULT_FIXTURE plus the recovered endpoint metadata.
+RECOVERED_FIXTURE = _FIXTURES / "mcp_sensorgraph_x1_370_recovered.json"
 
 # Tool names the harness expects from the graph/sensing MCP server.
 REQUIRED_TOOLS = ("graph.query", "sensing.read")
