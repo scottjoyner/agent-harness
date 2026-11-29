@@ -64,6 +64,49 @@ class McpSmokeTests(unittest.TestCase):
         self.assertEqual(endpoint["contract_source"], "tests/fixtures/mcp_graph_sensing_tools.json")
         self.assertNotIn("endpoint", self.document)  # original offline snapshot has none
 
+    def test_coord_read_only_tools_list_has_no_mutating_tools(self) -> None:
+        """Synthetic sensorgraph-coord tools/list advertises only read tools.
+
+        The committed sensorgraft docs describe a read-only surface with exactly
+        two tools (``sg_agent_list`` / ``sg_observations``) and leave claim/ack/
+        event and lease mutation on the separate RW surface. Validate the
+        fixture with the existing smoke helper using the coord read tools as
+        required, then assert no write/claim/activate tool is advertised.
+        """
+        fixture = Path(__file__).parent / "fixtures" / "mcp_sensorgraph_coord_read_only.json"
+        document, errors = load_fixture(fixture)
+        self.assertEqual(errors, [])
+        assert document is not None
+
+        coord_tools = ("sg_agent_list", "sg_observations")
+        self.assertEqual(run_smoke(document, required_tools=coord_tools), [])
+        self.assertEqual(check_file(fixture, required_tools=coord_tools), [])
+
+        names = {tool["name"] for tool in document["tools"]}
+        self.assertEqual(names, set(coord_tools))
+        self.assertTrue(all("read-only" in tool["description"].lower() for tool in document["tools"]))
+
+        mutating_words = (
+            "write", "mutate", "claim", "activate", "acquire",
+            "renew", "release", "register", "ack", "event", "-rw",
+        )
+
+        def mutating(tool_names: set[str]) -> set[str]:
+            return {name for name in tool_names if any(word in name.lower() for word in mutating_words)}
+
+        self.assertEqual(mutating(names), set())
+
+        # Negative control: a mutating tool from the RW surface is detected.
+        poisoned = copy.deepcopy(document)
+        poisoned["tools"].append(
+            {
+                "name": "lease_acquire",
+                "description": "Acquire a coordination lease.",
+                "inputSchema": {"type": "object", "properties": {}},
+            }
+        )
+        self.assertIn("lease_acquire", mutating({tool["name"] for tool in poisoned["tools"]}))
+
     def test_cli_ok_and_failure_exit_codes(self) -> None:
         stdout, stderr = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):

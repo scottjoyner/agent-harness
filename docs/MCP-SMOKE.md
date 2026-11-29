@@ -43,6 +43,23 @@ Two fixtures ship with the helper, both checked offline:
 python -m agent_harness.mcp_smoke --fixture tests/fixtures/mcp_sensorgraph_x1_370_recovered.json
 ```
 
+A third fixture, `tests/fixtures/mcp_sensorgraph_coord_read_only.json`, is a
+**synthetic** `tools/list` for the read-only `sensorgraph-coord` MCP surface
+derived from committed sensorgraft docs. It advertises only the two read tools
+`sg_agent_list` / `sg_observations`, and a focused offline test asserts that no
+write/claim/activate tool is advertised. It is not a graph/sensing document, so
+validate it with an explicit tool set (the CLI default requires `graph.query`
+and `sensing.read`):
+
+```python
+from agent_harness.mcp_smoke import check_file
+
+errors = check_file(
+    "tests/fixtures/mcp_sensorgraph_coord_read_only.json",
+    required_tools=("sg_agent_list", "sg_observations"),
+)
+```
+
 A non-zero exit status and one `FAIL <reason>` line per problem mean the
 document and fixture disagree. As a library:
 
