@@ -60,6 +60,27 @@ class SandboxTests(unittest.TestCase):
 
         self.assertEqual(result.error, "blocked command: network command")
 
+    def test_recursive_rm_is_blocked_even_with_combined_flags(self) -> None:
+        for command in (
+            "rm -r data",
+            "rm -rf data",
+            "rm -fr data",
+            "rm -rfv data",
+            "rm -fR data",
+            "rm --recursive data",
+        ):
+            with self.subTest(command=command):
+                result = self.sandbox.bash(command)
+                self.assertIn("blocked command", result.error)
+                self.assertEqual(result.output, "")
+
+    def test_plain_rm_is_still_allowed(self) -> None:
+        self.sandbox.write("doomed.txt", "old")
+        result = self.sandbox.bash("rm doomed.txt")
+
+        self.assertEqual(result.error, "")
+        self.assertFalse((self.root / "doomed.txt").exists())
+
     def test_app_alias_maps_to_task_root(self) -> None:
         task_env = self.root / "task-env"
         (task_env / "data").mkdir(parents=True)

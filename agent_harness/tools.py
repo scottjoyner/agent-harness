@@ -16,7 +16,9 @@ _BLOCKED_COMMANDS = (
     r"\b(?:sudo|su)\b",
     r"\b(?:mount|umount|mkfs|fdisk|parted)\b",
     r"\bdd\s+if=",
-    r"\brm\s+[^\n]*(?:-r|-rf|--recursive)\b",
+    # `-r` can be combined with other short flags in any order (-fr, -rfv,
+    # -fR, ...). Match the whole flag token so those cannot slip past.
+    r"\brm\s+[^\n]*(?:--recursive|-[a-z]*r[a-z]*)\b",
     r"\b(?:kill|pkill)\s+",
     r"\bchmod\s+777\b",
 )
