@@ -47,6 +47,20 @@ class FirstMatchingBoundaryTests(unittest.TestCase):
         self.assertIs(first_matching(["SUCCESS", "INVALID_PATCH"]), Outcome.INVALID_PATCH)
 
 
+class MalformedInputFailClosedTests(unittest.TestCase):
+    def test_unknown_outcome_strings_raise_instead_of_silently_grading(self):
+        # Every helper coerces its input through Outcome(...). An unrecognised
+        # string must raise ValueError rather than being dropped or downgraded to
+        # SUCCESS, so a malformed label can never masquerade as a clean result.
+        for helper in (first_matching, explain, is_failure):
+            with self.assertRaises(ValueError):
+                helper("NOT_AN_OUTCOME")
+        # Even alongside a valid, higher-precedence outcome the unknown label is
+        # still rejected: fail-closed is not "skip the bad entry and continue".
+        with self.assertRaises(ValueError):
+            first_matching([Outcome.TIMEOUT, "NOT_AN_OUTCOME"])
+
+
 class PureHelperTests(unittest.TestCase):
     def test_is_failure(self):
         self.assertFalse(is_failure(Outcome.SUCCESS))
