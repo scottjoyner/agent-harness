@@ -64,6 +64,38 @@ class McpSmokeTests(unittest.TestCase):
         self.assertEqual(endpoint["contract_source"], "tests/fixtures/mcp_graph_sensing_tools.json")
         self.assertNotIn("endpoint", self.document)  # original offline snapshot has none
 
+    def test_recovered_endpoint_metadata_is_fixture_only(self) -> None:
+        """Endpoint metadata must be labeled fixture-only, never a live recovery."""
+        recovered, errors = load_fixture(RECOVERED_FIXTURE)
+        self.assertEqual(errors, [])
+        assert recovered is not None
+
+        endpoint = recovered["endpoint"]
+        labels = " ".join(
+            str(value)
+            for value in (
+                recovered.get("source"),
+                endpoint.get("restored_from"),
+                endpoint.get("contract_source"),
+            )
+            if value is not None
+        ).lower()
+
+        # Positive: the metadata explicitly identifies itself as an offline
+        # fixture and states plainly that no live endpoint was involved.
+        self.assertIn("offline fixture", labels)
+        self.assertIn("not a live endpoint", labels)
+
+        # Negative: it must never claim a live endpoint or source was recovered.
+        for forbidden in (
+            "live endpoint recovered",
+            "live endpoint was recovered",
+            "recovered from a live endpoint",
+            "live source recovered",
+            "source code recovered",
+        ):
+            self.assertNotIn(forbidden, labels)
+
     def test_cli_ok_and_failure_exit_codes(self) -> None:
         stdout, stderr = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
