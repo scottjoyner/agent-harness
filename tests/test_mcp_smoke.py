@@ -13,6 +13,7 @@ from pathlib import Path
 
 from agent_harness.mcp_smoke import (
     DEFAULT_FIXTURE,
+    RECOVERED_FIXTURE,
     check_file,
     load_fixture,
     main,
@@ -31,6 +32,37 @@ class McpSmokeTests(unittest.TestCase):
     def test_committed_fixture_passes(self) -> None:
         self.assertEqual(run_smoke(self.document), [])
         self.assertEqual(check_file(DEFAULT_FIXTURE), [])
+
+    def test_recovered_sensorgraph_fixture_passes_offline(self) -> None:
+        """The recovered x1-370 SensorGraph fixture validates offline."""
+        document, errors = load_fixture(RECOVERED_FIXTURE)
+        self.assertEqual(errors, [])
+        assert document is not None
+        self.assertEqual(run_smoke(document), [])
+        self.assertEqual(check_file(RECOVERED_FIXTURE), [])
+
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            self.assertEqual(main(["--fixture", str(RECOVERED_FIXTURE)]), 0)
+        self.assertIn("ok", stdout.getvalue())
+
+    def test_recovered_fixture_keeps_tool_contract(self) -> None:
+        """Recovery restores endpoint metadata; the tool contract is unchanged."""
+        recovered, errors = load_fixture(RECOVERED_FIXTURE)
+        self.assertEqual(errors, [])
+        assert recovered is not None
+        assert self.document is not None
+
+        self.assertEqual(recovered["tools"], self.document["tools"])
+        self.assertEqual(recovered["valid_calls"], self.document["valid_calls"])
+        self.assertEqual(recovered["invalid_calls"], self.document["invalid_calls"])
+
+        endpoint = recovered["endpoint"]
+        self.assertEqual(endpoint["node"], "x1-370")
+        self.assertEqual(endpoint["server"], "SensorGraph")
+        self.assertEqual(endpoint["status"], "recovered")
+        self.assertEqual(endpoint["contract_source"], "tests/fixtures/mcp_graph_sensing_tools.json")
+        self.assertNotIn("endpoint", self.document)  # original offline snapshot has none
 
     def test_cli_ok_and_failure_exit_codes(self) -> None:
         stdout, stderr = io.StringIO(), io.StringIO()
