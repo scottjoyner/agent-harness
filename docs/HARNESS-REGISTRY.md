@@ -127,9 +127,9 @@ to another script in this repo**, except `run_dual_4.py` and
 
 Recorded for completeness. Nothing was removed; these are the findings.
 
-- `baremetal_bench.py:22-23` — `VIBETHINKER_URL` / `VIBETHINKER_MODEL` shadowed
-  by a hardcoded `"minicpm5-2b"` at `:49`; the "v2.0" identity in the header was
-  never real.
+- `baremetal_bench.py:19,23` — `VIBETHINKER_URL` / `VIBETHINKER_MODEL` are unused;
+  `call_model` hardcodes `"minicpm5-2b"` at `:56` instead; the "v2.0" identity in
+  the header was never real.
 - `baremetal_bench.py:185-186` — `total_tokens` / `total_time` initialised and
   never used; the harness never accumulates token totals.
 - `cpm_tb2_bench.py:27` — `SYS = BASH_SYS` is a dead alias.
