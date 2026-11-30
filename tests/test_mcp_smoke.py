@@ -176,6 +176,65 @@ class McpSmokeTests(unittest.TestCase):
                 self.assertEqual(main(["--fixture", str(path)]), 1)
             self.assertIn("owner_authorization", stderr.getvalue())
 
+    def test_coord_rw_fixture_invalid_calls_rejected_and_valid_reads_pass(self) -> None:
+        """The owner-gated RW fixture's negative and positive calls stay honest.
+
+        ``run_smoke`` accepts the authorized fixture only when every
+        ``invalid_calls`` entry is still rejected and every ``valid_calls`` entry
+        still validates. Assert that agreement directly for the coord-rw
+        fixture: each declared invalid call must fail argument validation, while
+        the fixture's read-only calls must pass. A non-vacuous negative control
+        repairs one invalid call so it validates cleanly: ``run_smoke`` must then
+        report the stale fixture, proving the check is active (not a no-op).
+        """
+        fixture = Path(__file__).parent / "fixtures" / "mcp_sensorgraph_coord_rw.json"
+        document, errors = load_fixture(fixture)
+        self.assertEqual(errors, [])
+        assert document is not None
+
+        rw_tools = (
+            "sg_agent_list", "sg_observations", "sg_write_observation",
+            "sg_claim", "lease_acquire", "lease_release", "sg_register_agent",
+        )
+        # Whole-document smoke is clean: the owner gate passes, valid calls pass
+        # and every invalid call is rejected by the helper.
+        self.assertEqual(run_smoke(document, required_tools=rw_tools), [])
+        self.assertEqual(check_file(fixture, required_tools=rw_tools), [])
+
+        schemas = {tool["name"]: tool["inputSchema"] for tool in document["tools"]}
+        invalid_calls = document["invalid_calls"]
+        read_tools = ("sg_agent_list", "sg_observations")
+        read_calls = [call for call in document["valid_calls"] if call["tool"] in read_tools]
+        # Guard against vacuous loop assertions: the fixture really declares
+        # negative cases and read-only positive cases.
+        self.assertTrue(invalid_calls)
+        self.assertTrue(read_calls)
+
+        for index, call in enumerate(invalid_calls):
+            with self.subTest(invalid_call=index):
+                self.assertIn(call["tool"], schemas)
+                self.assertTrue(
+                    validate_arguments(schemas[call["tool"]], call["arguments"]),
+                    f"invalid_calls[{index}] validated cleanly (stale fixture)",
+                )
+
+        for index, call in enumerate(read_calls):
+            with self.subTest(read_call=index):
+                self.assertEqual(validate_arguments(schemas[call["tool"]], call["arguments"]), [])
+
+        # Non-vacuous negative control: repair one invalid call so its arguments
+        # validate cleanly, then declare it invalid. run_smoke must detect the
+        # drift, otherwise the assertions above would be meaningless.
+        control = copy.deepcopy(document)
+        repaired = next(call for call in control["invalid_calls"] if call["tool"] == "sg_claim")
+        repaired["arguments"]["agent_id"] = "s_abc123"
+        self.assertEqual(validate_arguments(schemas["sg_claim"], repaired["arguments"]), [])
+        control_errors = run_smoke(control, required_tools=rw_tools)
+        self.assertTrue(
+            any("expected rejection" in error for error in control_errors),
+            control_errors,
+        )
+
     def test_cli_ok_and_failure_exit_codes(self) -> None:
         stdout, stderr = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
