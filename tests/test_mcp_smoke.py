@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from agent_harness import mcp_smoke
 from agent_harness.mcp_smoke import (
     DEFAULT_FIXTURE,
     RECOVERED_FIXTURE,
@@ -23,6 +24,7 @@ from agent_harness.mcp_smoke import (
     owner_authorized,
     run_smoke,
     validate_arguments,
+    validate_fixture_registry,
     validate_schema,
 )
 
@@ -262,6 +264,56 @@ class McpSmokeTests(unittest.TestCase):
         self.assertIn(str(DEFAULT_FIXTURE), output)
         self.assertIn(str(RECOVERED_FIXTURE), output)
         self.assertEqual(stderr.getvalue(), "")
+
+    def test_cli_list_fixtures_rejects_duplicate_registry_entries(self) -> None:
+        """--list-fixtures rejects a registry where two names point at one file.
+
+        The committed inventory must be unambiguous: one short name per file.
+        The baseline proves the installed registry is clean and the CLI lists
+        it, so the mutation control has a meaningful "before". The control
+        installs an alias name pointing at an already-registered file and
+        proves both the library validator and the CLI detect/reject the
+        duplicate instead of passing vacuously.
+        """
+        # Baseline: the installed registry really is one-name-per-file.
+        self.assertEqual(validate_fixture_registry(), [])
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            self.assertEqual(main(["--list-fixtures"]), 0)
+        self.assertEqual(stderr.getvalue(), "")
+        listed_paths = [
+            Path(line.partition(": ")[2])
+            for line in stdout.getvalue().splitlines()
+            if line.strip()
+        ]
+        self.assertTrue(listed_paths)
+        self.assertEqual(len(listed_paths), len({path.resolve() for path in listed_paths}))
+
+        # Non-vacuous mutation control: add an alias for the 'default' file.
+        alias = "default-alias"
+        self.assertNotIn(alias, mcp_smoke.COMMITTED_FIXTURES)
+        mutated = dict(mcp_smoke.COMMITTED_FIXTURES)
+        mutated[alias] = mutated["default"]
+        self.assertEqual(len(mutated), len(mcp_smoke.COMMITTED_FIXTURES) + 1)
+
+        problems = validate_fixture_registry(mutated)
+        self.assertTrue(problems)
+        self.assertTrue(
+            any("duplicate fixture file" in problem and alias in problem and "default" in problem
+                for problem in problems),
+            problems,
+        )
+
+        # The CLI rejects the duplicated inventory: non-zero exit, a FAIL line
+        # naming the duplicate, and no advertised listing.
+        with mock.patch.object(mcp_smoke, "COMMITTED_FIXTURES", mutated):
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                self.assertEqual(main(["--list-fixtures"]), 1)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertIn("FAIL", stderr.getvalue())
+        self.assertIn("duplicate fixture file", stderr.getvalue())
+        self.assertIn(alias, stderr.getvalue())
 
     def test_missing_unreadable_and_malformed_fixtures(self) -> None:
         document, errors = load_fixture(Path("does-not-exist.json"))
