@@ -377,6 +377,61 @@ class McpSmokeTests(unittest.TestCase):
         self.assertIn("duplicate fixture file", stderr.getvalue())
         self.assertIn(alias, stderr.getvalue())
 
+    def test_every_committed_fixture_passes_check_file(self) -> None:
+        """Every listed fixture passes ``check_file``, not merely ``load_fixture``.
+
+        ``COMMITTED_FIXTURES`` is the exact inventory that ``--list-fixtures``
+        advertises. A document added to or edited in that inventory must still
+        satisfy the offline smoke check: a schema/``valid_calls`` disagreement
+        would otherwise leave a broken fixture listed while tests that only
+        load it stay green. The required tools differ per surface, so every
+        listed name carries its own spec; a newly listed name without a spec
+        fails here instead of being skipped. Stdlib-only and offline: the
+        helper reads local files only, with no subprocess, socket or model.
+        """
+        required_tools_by_fixture: dict[str, tuple[str, ...]] = {
+            "default": mcp_smoke.REQUIRED_TOOLS,
+            "recovered": mcp_smoke.REQUIRED_TOOLS,
+            "coord-read-only": ("sg_agent_list", "sg_observations"),
+            "coord-rw": (
+                "sg_agent_list", "sg_observations", "sg_write_observation",
+                "sg_claim", "lease_acquire", "lease_release", "sg_register_agent",
+            ),
+        }
+        # No listed fixture may escape the check: the specs must cover the
+        # exact inventory, no more and no less.
+        self.assertEqual(
+            set(required_tools_by_fixture),
+            set(mcp_smoke.COMMITTED_FIXTURES),
+            "a listed fixture has no required-tools spec (or a spec is stale)",
+        )
+
+        def assert_inventory_passes(registry: dict[str, Path]) -> None:
+            for name, path in registry.items():
+                self.assertTrue(path.is_file(), f"{name}: missing fixture {path}")
+                # check_file loads AND validates. load_fixture alone would not
+                # catch a drifted schema/calls pair.
+                errors = check_file(path, required_tools=required_tools_by_fixture[name])
+                self.assertEqual(
+                    errors, [],
+                    f"{name} ({path}) is listed but fails check_file: {errors}",
+                )
+
+        assert_inventory_passes(mcp_smoke.COMMITTED_FIXTURES)
+
+        # Non-vacuous control: a drifted document that is still listed must
+        # fail the very same check. A formerly valid call now validates cleanly
+        # with no arguments, so check_file reports the stale fixture.
+        drifted = copy.deepcopy(self.document)
+        drifted["valid_calls"][0]["arguments"] = {}
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_path = Path(tmp) / "mcp_graph_sensing_tools.json"
+            bad_path.write_text(json.dumps(drifted), encoding="utf-8")
+            mutated = dict(mcp_smoke.COMMITTED_FIXTURES)
+            mutated["default"] = bad_path
+            with self.assertRaises(AssertionError):
+                assert_inventory_passes(mutated)
+
     def test_missing_unreadable_and_malformed_fixtures(self) -> None:
         document, errors = load_fixture(Path("does-not-exist.json"))
         self.assertIsNone(document)
