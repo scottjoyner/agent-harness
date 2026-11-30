@@ -278,6 +278,35 @@ def check_file(path: str | Path, *, required_tools: tuple[str, ...] = REQUIRED_T
     return run_smoke(document, required_tools=required_tools)
 
 
+def validate_fixture_registry(
+    registry: dict[str, Path] | None = None,
+) -> list[str]:
+    """Return errors when the fixture registry is not one-name-per-file.
+
+    ``--list-fixtures`` is a closed inventory of the documents a clean
+    checkout can check offline. Two short names pointing at the same file
+    would advertise the same document twice and make the inventory ambiguous,
+    so the helper rejects such a registry. This is an offline, stdlib-only
+    invariant check: it compares paths only and never reads a file, opens a
+    socket, or loads a model. A caller can pass ``registry`` to check a
+    candidate mapping before installing it.
+    """
+    if registry is None:
+        registry = COMMITTED_FIXTURES
+    errors: list[str] = []
+    by_path: dict[str, list[str]] = {}
+    for name, path in registry.items():
+        key = str(Path(path).resolve())
+        by_path.setdefault(key, []).append(name)
+    for key, names in by_path.items():
+        if len(names) > 1:
+            errors.append(
+                f"duplicate fixture file {key} registered as "
+                + ", ".join(repr(name) for name in sorted(names))
+            )
+    return errors
+
+
 def list_fixtures() -> list[str]:
     """Return display lines naming each committed fixture and its path."""
     return [f"{name}: {path}" for name, path in COMMITTED_FIXTURES.items()]
@@ -299,6 +328,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.list_fixtures:
+        problems = validate_fixture_registry()
+        if problems:
+            for problem in problems:
+                print(f"FAIL {problem}", file=sys.stderr)
+            return 1
         for line in list_fixtures():
             print(line)
         return 0
