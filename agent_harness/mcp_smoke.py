@@ -40,11 +40,20 @@ DEFAULT_FIXTURE = _FIXTURES / "mcp_graph_sensing_tools.json"
 # Fixture of the SensorGraph tools/list restored on node x1-370. It carries the
 # same tool contract as DEFAULT_FIXTURE plus the recovered endpoint metadata.
 RECOVERED_FIXTURE = _FIXTURES / "mcp_sensorgraph_x1_370_recovered.json"
+# Synthetic coord fixtures (read-only and owner-gated RW surfaces). They need
+# explicit `required_tools` and, for RW, a fixture-only owner authorization, but
+# they are committed fixtures and must be discoverable via --list-fixtures.
+COORD_READ_ONLY_FIXTURE = _FIXTURES / "mcp_sensorgraph_coord_read_only.json"
+COORD_RW_FIXTURE = _FIXTURES / "mcp_sensorgraph_coord_rw.json"
 
 # Committed fixtures available for offline smoke checks, keyed by short name.
+# Keep this in sync with tests/fixtures/mcp_*.json: --list-fixtures is the
+# inventory of everything a clean checkout can check offline.
 COMMITTED_FIXTURES: dict[str, Path] = {
     "default": DEFAULT_FIXTURE,
     "recovered": RECOVERED_FIXTURE,
+    "coord-read-only": COORD_READ_ONLY_FIXTURE,
+    "coord-rw": COORD_RW_FIXTURE,
 }
 
 # Tool names the harness expects from the graph/sensing MCP server.
