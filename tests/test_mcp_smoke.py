@@ -265,6 +265,68 @@ class McpSmokeTests(unittest.TestCase):
         self.assertIn(str(RECOVERED_FIXTURE), output)
         self.assertEqual(stderr.getvalue(), "")
 
+    def test_cli_list_fixtures_is_exact_inventory(self) -> None:
+        """--list-fixtures is a closed inventory of the four committed fixtures.
+
+        The committed fixtures are the graph/sensing snapshot, the recovered
+        x1-370 SensorGraph document, the read-only coord document and the
+        owner-gated coord-rw document. Every one must be listed exactly once,
+        and no unknown name (or path outside that set) may appear. A mutation
+        control injects a bogus name and proves the check rejects it rather
+        than passing vacuously.
+        """
+        fixtures_dir = Path(__file__).parent / "fixtures"
+        expected = {
+            "default": fixtures_dir / "mcp_graph_sensing_tools.json",
+            "recovered": fixtures_dir / "mcp_sensorgraph_x1_370_recovered.json",
+            "coord-read-only": fixtures_dir / "mcp_sensorgraph_coord_read_only.json",
+            "coord-rw": fixtures_dir / "mcp_sensorgraph_coord_rw.json",
+        }
+        # Non-vacuous baseline: all four named fixtures really are committed.
+        for name, path in expected.items():
+            with self.subTest(fixture=name):
+                self.assertTrue(path.is_file(), path)
+
+        def parse_listing() -> dict[str, Path]:
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                self.assertEqual(main(["--list-fixtures"]), 0)
+            self.assertEqual(stderr.getvalue(), "")
+            listing: dict[str, Path] = {}
+            for line in stdout.getvalue().splitlines():
+                if not line.strip():
+                    continue
+                name, sep, value = line.partition(": ")
+                self.assertTrue(sep, f"malformed --list-fixtures line: {line!r}")
+                self.assertNotIn(name, listing, f"duplicate fixture name {name!r}")
+                listing[name] = Path(value)
+            return listing
+
+        def assert_exact_inventory() -> dict[str, Path]:
+            listing = parse_listing()
+            # Exact name set: nothing missing, nothing unknown.
+            self.assertEqual(set(listing), set(expected), "unknown or missing fixture name(s)")
+            self.assertEqual(
+                {name: path.resolve() for name, path in listing.items()},
+                {name: path.resolve() for name, path in expected.items()},
+            )
+            return listing
+
+        assert_exact_inventory()
+
+        # Mutation control: register a name/path that is not a committed
+        # fixture. The CLI echoes whatever is registered, but the inventory
+        # check must fail -- otherwise the assertion above would be a no-op.
+        mutated = dict(mcp_smoke.COMMITTED_FIXTURES)
+        mutated["bogus-not-committed"] = fixtures_dir / "definitely_not_a_fixture.json"
+        with mock.patch.object(mcp_smoke, "COMMITTED_FIXTURES", mutated):
+            raw = io.StringIO()
+            with contextlib.redirect_stdout(raw):
+                self.assertEqual(main(["--list-fixtures"]), 0)
+            self.assertIn("bogus-not-committed", raw.getvalue())
+            with self.assertRaises(AssertionError):
+                assert_exact_inventory()
+
     def test_cli_list_fixtures_rejects_duplicate_registry_entries(self) -> None:
         """--list-fixtures rejects a registry where two names point at one file.
 
