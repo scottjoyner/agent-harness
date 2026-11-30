@@ -273,6 +273,35 @@ class McpSmokeTests(unittest.TestCase):
             path.write_text("{not json", encoding="utf-8")
             self.assertIn("invalid JSON", check_file(path)[0])
 
+    def test_nonexistent_file_path_exits_nonzero_with_clear_error(self) -> None:
+        """A missing path must fail loudly, never pass a silent smoke check.
+
+        The registered flag is ``--fixture``; ``--file`` is not an alias, so the
+        stdlib argparse helper rejects it. Either way a nonexistent document
+        must yield a non-zero exit and an error naming the path, and must never
+        print the ``ok`` success line. Call ``main`` directly: the helper is
+        stdlib-only and offline, so no subprocess, socket, or model is needed.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "missing-tools.json"
+            self.assertFalse(missing.exists())
+
+            for flag in ("--fixture", "--file"):
+                with self.subTest(flag=flag):
+                    stdout, stderr = io.StringIO(), io.StringIO()
+                    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                        try:
+                            code = main([flag, str(missing)])
+                        except SystemExit as exc:  # argparse rejects an unknown flag
+                            code = exc.code
+                    self.assertNotEqual(code, 0)
+                    self.assertNotIn("ok", stdout.getvalue())
+                    self.assertIn(str(missing), stderr.getvalue())
+                    self.assertTrue(
+                        "FAIL" in stderr.getvalue() or "error:" in stderr.getvalue(),
+                        stderr.getvalue(),
+                    )
+
     def test_structural_validation(self) -> None:
         broken = copy.deepcopy(self.document)
         broken["tools"][0]["inputSchema"]["properties"]["cypher"]["type"] = "timestamp"
